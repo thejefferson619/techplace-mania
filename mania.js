@@ -43,7 +43,7 @@ function init(d){
  for(let x of d.expenses)if(!valid(x.amount)||!Number.isFinite(Date.parse(x.date)))throw Error('Lançamento inválido.')
  return d
 }
-const dashTabs={menu:'Início',activity:'Atividades',alerts:'Notificações',account:'Perfil'}
+const dashTabs={menu:'Início',activity:'Atividades',alerts:'Notificações',account:'Ajustes'}
 const stroke={
  menu:'M3 10l9-8 9 8v10q0 1-1 1h-5v-8H9v8H4q-1 0-1-1z',
  activity:'M8 5H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2 M9 2h6q1 0 1 1v3H8V3q0-1 1-1z M8 11h8m-8 5h6',
@@ -75,7 +75,7 @@ function home304(){
   const trend=old===0?(v?'+'+v:'—'):pct?(pct>0?'↑ ':'↓ ')+Math.abs(pct)+'%':'0%'
   return button('go','<span>'+glyph(['activity','clients','home'][i])+s+'</span><b>'+v+'</b><small title="Variação desde o início do dia" class="'+(pct<0?'down':'')+'">'+trend+'</small>',['work','clients','home'][i])
  }).join('')
- const rows=[['work','Assistência Técnica'],['home','Estoque'],['money','Financeiro'],['clients','Clientes'],['stats','Relatórios'],['prefs','Configurações']]
+ const rows=[['work','Assistência Técnica'],['home','Estoque'],['money','Financeiro'],['clients','Clientes'],['stats','Relatórios']]
  return '<div class="nums304">'+stats+'</div><div class="links304">'+rows.map(([k,s])=>button('go','<i>'+glyph(k==='clients'?'account':k)+'</i><span>'+s+glyph('arrow')+'</span>',k)).join('')+'</div>'+workbench()
 }
 const defaultLists = [
@@ -234,10 +234,10 @@ function other304(){
  if(ready)alerts.push(feed('work','Aguardando retirada',ready+' equipamento(s)'))
  return alerts.join('')||'<p>Sem pendências de atendimento.</p>'
  }
- return '<h3>TechPlace Mania</h3><p>Perfil local · '+E(device)+'</p>'+feed('copies302','Backup e restauração','Gerenciar dados deste aparelho')+feed('prefs','Configurações','Aparência e preferências')
+ return settings()
 }
 function menuPage(){
- return '<div class="dash304"><div class="head304"><img src="icon192.png" alt=""><div>TechPlace Mania'+(view==='menu'?'':'<small>'+dashTabs[view]+'</small>')+'</div></div>'+(view==='menu'?home304():other304())+'<nav class="tabs304">'+Object.entries(dashTabs).map(([k,t])=>'<button data-act="go" data-id="'+k+'" '+(k===view?'aria-current="page"':'')+'>'+glyph(k)+t+'</button>').join('')+'</nav></div>'
+ return '<div class="dash304"><div class="head304"><img src="icon192.png" alt=""><div>TechPlace Mania'+(view==='menu'?'':'<small>'+dashTabs[view]+'</small>')+'</div></div>'+(view==='menu'?home304():other304())+'<nav class="tabs304">'+Object.entries(dashTabs).map(([k,t])=>'<button data-act="go" data-id="'+k+'" '+(k===view?'aria-current="page"':'')+'>'+glyph(k==='account'?'prefs':k)+t+'</button>').join('')+'</nav></div>'
 }
 const search=placeholder=>'<input id="find3" type="search" placeholder="'+placeholder+'" value="'+E(q)+'">'
 const nameOf=o=>client(o.client)?.name||'Serviço rápido'
@@ -629,7 +629,7 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+row('proxy','theme',db.theme==='dark'?'Modo claro':'Modo escuro','Alterar o tema do aplicativo')+'<small>TechPlace Mania 3.0.9</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.1 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
@@ -642,8 +642,10 @@ function backupPanel(){
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
  line('Última gravação local',dt(db.saved24?.time),summary24(db))+
  line('Aplicativo aberto em',dt(opened302))+'</div>'+
- button('proxy','Exportar backup JSON','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
- '<small>O histórico local guarda até cinco versões anteriores. Salve o JSON em um local privado fora do navegador. A restauração substitui os dados atuais.</small></div>'
+ button('proxy','Criar backup criptografado','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
+ '<small>O banco e as cinco versões anteriores ficam neste aparelho. Só o arquivo protegido é criptografado. Restaurar substitui os dados atuais.</small>'+
+ '<h3>Exportações protegidas solicitadas</h3>'+((a.protectedLog?.entries||[]).map(i=>line('Versão local '+i.version,dt(i.time))).join('')||'<small>Nenhuma ainda</small>')+
+ '<small>Confira o arquivo em Arquivos. O app não consegue confirmar o destino final.</small>'+button('plain310','Exportar JSON sem senha (legado)')+'</div>'
 }
 
 function paint(){
@@ -658,8 +660,8 @@ function paint(){
  $('menu3').hidden=active
  if(!active)return false
  if(dashboard){root.innerHTML=menuPage();return true}
- const title={work:'Assistência Técnica',clients:'Clientes',money:'Financeiro',stats:'Relatórios',prefs:'Configurações',copies302:'Backup',profile:'Ficha do cliente'}
- const start=view==='menu'?'':'<div class="row3 nav3">'+button('go','‹ Menu','menu')+(view==='copies302'?button('go','Configurações','prefs'):'')+(view==='profile'?button('go','Clientes','clients'):'')+'<h2>'+title[view]+'</h2></div>'
+ const title={work:'Assistência Técnica',clients:'Clientes',money:'Financeiro',stats:'Relatórios',prefs:'Ajustes',copies302:'Backup',profile:'Ficha do cliente'}
+ const start=view==='menu'?'':'<div class="row3 nav3">'+button('go','‹ Menu','menu')+(view==='copies302'?button('go','‹ Ajustes','account'):'')+(view==='profile'?button('go','Clientes','clients'):'')+'<h2>'+title[view]+'</h2></div>'
  root.innerHTML=start+({menu:menuPage,work,clients:()=>'<div class="row3">'+search('Nome ou WhatsApp')+button('client','＋ Cliente','','primary')+button('filter',filter===10?'Ativos':'Arquivados',filter===10?-1:10)+'</div><div class="cards3" id="results3"></div>',profile,money:()=>finance(false),stats:()=>finance(true),prefs:settings,copies302:backupPanel})[view]()
  results()
  return true
@@ -687,7 +689,8 @@ root.onclick=async e=>{
   if(id==='home')return openPage('home')
   return navigate(id)
  }
- if(act==='proxy'){if(id==='theme'){await $('theme').onclick();paint()}else $(id).click();return}
+ if(act==='plain310'){plain310();return}
+ if(act==='proxy'){$(id).click();return}
  if(act==='tab'){enterPage();tab=+id;filter=-1;q='';paint();window.scrollTo(0,0);rememberPage();return}
  if(act==='read')return showJob(order(id))
  if(act==='foldNotes'){

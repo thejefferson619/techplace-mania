@@ -1,4 +1,4 @@
-const name='techplace-v309-1'
+const name='techplace-v311-1'
 const files=['./','./index.html','./storage.js','./mania.js','./mania.css','./sections.webp','./gears.webp','./devices.webp','./icon.png','./apple-touch-icon.png','./icon192.png','./icon512.png','./app.webmanifest']
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(name)

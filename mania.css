@@ -391,3 +391,25 @@ html[data-layout=iphone] #more24 {top:calc(12px + env(safe-area-inset-top))}
 #portal .notes309 .noteBody input:not([type=checkbox]){background:var(--paper);color:inherit}
 #portal .notes309 .noteBody input:not([type=checkbox])::placeholder{color:var(--muted)}
 #portal .notes309 .noteRow span{white-space:pre-wrap}
+
+/* Acesso ao tema em todas as áreas, sem reconstruir a tela ativa. */
+body > #theme {
+ position:fixed;top:calc(11px + env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+ display:grid;place-items:center;z-index:52;width:44px;height:44px;padding:0;
+ border:1px solid var(--line);border-radius:50%;background:var(--paper,#fff);
+ color:#087544;box-shadow:0 2px 9px #0001;fill:none;
+}
+.dark body > #theme {background:#173a2b;color:#78e6ae;fill:currentColor}
+body > #more24 {right:calc(max(12px,env(safe-area-inset-right)) + 52px);top:calc(11px + env(safe-area-inset-top))}
+body #actions {top:calc(64px + env(safe-area-inset-top));max-height:calc(100dvh - 84px - env(safe-area-inset-top))}
+body > header .topline {padding-right:104px}
+body > header .brand {margin-right:0}
+#portal .head304,#portal .nav3 {padding-right:54px;min-height:44px}
+#portal .dash304 .set302 .entry302 {padding:16px;border:1px solid var(--line)}
+#portal .dash304 .set302 small {color:var(--muted)}
+@media(max-width:400px){
+ #portal .head304{font-size:clamp(17px,5.6vw,22px)}
+ #portal .head304 img{width:43px}
+ body > header .brand {font-size:16px;gap:2px}
+ body > header .brand small {display:none}
+}
