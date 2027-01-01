@@ -104,11 +104,6 @@ function record302(k,data){
  catch{alert('Não foi possível salvar o horário neste navegador.')}
 }
 const enc310=new TextEncoder()
-function b64310(bytes){
- let s=''
- for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384))
- return btoa(s)
-}
 function bytes310(s){
  const raw=atob(s),out=new Uint8Array(raw.length)
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
@@ -118,11 +113,6 @@ async function key310(password,salt){
  const base=await crypto.subtle.importKey('raw',enc310.encode(password),'PBKDF2',false,['deriveKey'])
  return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
 }
-async function seal310(data,password){
- const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
- const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},await key310(password,salt),enc310.encode(JSON.stringify(data)))
- return {format:'TechPlace-AES256-GCM-1',salt:b64310(salt),iv:b64310(iv),cipher:b64310(new Uint8Array(cipher))}
-}
 async function unseal310(data,password){
  if(data.format!=='TechPlace-AES256-GCM-1')throw Error('Formato desconhecido.')
  const iv=bytes310(data.iv),salt=bytes310(data.salt)
@@ -131,60 +121,24 @@ async function unseal310(data,password){
  return JSON.parse(new TextDecoder().decode(plain))
 }
 function vault310(value,source){
- const read=source!==undefined,d=document.createElement('dialog')
- d.style.cssText='width:min(92vw,400px);padding:22px;box-sizing:border-box'
- d.innerHTML='<form style="display:grid;gap:14px"><h2>'+(read?'Abrir backup':'Backup criptografado')+'</h2><small>'+(read?'Informe a senha usada ao criar a cópia.':'Use uma senha longa e única. Guarde-a em um gerenciador de senhas. Sem ela, não há como recuperar esta cópia.')+'</small><label>Senha<input type="password" required autocomplete="'+(read?'current':'new')+'-password" minlength="12" placeholder="Pelo menos 12 caracteres"></label>'+(read?'':'<label>Repita a senha<input type="password" required autocomplete="new-password"></label>')+'<span role="alert"></span><button class="primary" type="submit">'+(read?'Abrir e conferir':'Preparar arquivo')+'</button></form><div hidden></div><button type="button" style="margin-top:14px;width:100%">Cancelar</button>'
+ const d=document.createElement('dialog')
+ d.innerHTML='<form><h2>Backup antigo</h2><label>Senha usada nesta cópia<input type="password" required></label><p role="alert"></p><button class="primary">Abrir</button><button type="button">Cancelar</button></form>'
  document.body.append(d)
- const [form,output,cancel]=d.children,[first,second]=form.querySelectorAll('input'),msg=form.querySelector('span'),submit=form.querySelector('button')
- cancel.onclick=()=>d.close()
- d.onclose=()=>{form.reset();d.remove()}
- form.onsubmit=async e=>{
+ d.onclose=()=>d.remove()
+ d.querySelector('[type=button]').onclick=()=>d.close()
+ d.querySelector('form').onsubmit=async e=>{
   e.preventDefault()
-  if(submit.disabled)return
-  if(second&&first.value!==second.value){msg.textContent='As senhas estão diferentes.';return}
-  submit.disabled=true
-  msg.textContent='Aguarde…'
   try{
-   if(read){
-    const restored=await unseal310(value,first.value)
-    if(!d.open)return
-    d.close()
-    await restoreStock(restored,source)
-    return
-   }
-   const now=new Date(),version=value.version,current=value===db
-   const sealed=await seal310({...value,export24:{device,time:now.toISOString()}},first.value)
+   const decoded=await unseal310(value,d.querySelector('input').value)
    if(!d.open)return
-   const file=new File([JSON.stringify(sealed)],'TechPlace-'+now.toISOString().slice(0,19).replaceAll(':','-')+'-v'+version+'.json',{type:'application/json'})
-   form.reset();form.hidden=true;form.style.display='none'
-   output.hidden=false
-   output.innerHTML='<p>Arquivo protegido. No iPhone, escolha Salvar em Arquivos e selecione iCloud Drive ou No Meu iPhone.</p><button class="primary">Compartilhar ou salvar</button> <button>Baixar arquivo</button><p role="status"></p>'
-   const [share,save]=output.querySelectorAll('button')
-   share.hidden=!navigator.canShare?.({files:[file]})
-   function logged(){
-    output.lastChild.textContent='Confira se o arquivo foi salvo no destino escolhido.'
-    if(current){
-     const history=[{time:Date.now(),version},...(events302().protectedLog?.entries||[])].slice(0,5)
-     record302('protectedLog',{entries:history})
-     record302('exported',{version})
-     document.querySelector('#reminder310')?.remove()
-     if(view==='copies302')mania.paint()
-    }
-    cancel.textContent='Fechar'
-   }
-   share.onclick=async()=>{try{await navigator.share({files:[file]});logged()}catch(err){if(err.name!=='AbortError')output.lastChild.textContent='Tente Baixar arquivo.'}}
-   save.onclick=()=>{saveFile(file,file.name);logged()}
-  }catch(err){
-   if(!d.open){alert(err.message);return}
-   msg.textContent=read?'Senha incorreta ou arquivo danificado. Nenhum dado foi alterado.':'Não foi possível proteger a cópia. Confira o espaço disponível e a conexão HTTPS.'
-   submit.disabled=false
-  }
+   d.close();await restoreStock(decoded,source)
+  }catch(err){if(d.open)d.querySelector('p').textContent='Senha incorreta ou arquivo danificado.';else alert(err.message)}
  }
  d.showModal()
 }
 function remind310(){
  const today=new Date().toDateString(),last=events302()
- if(!db.version||document.hidden||document.querySelector('dialog[open]')||document.querySelector('#reminder310')||[last.protectedLog,last.dismissed310].some(x=>x&&new Date(x.time).toDateString()===today))return
+ if(!db.version||document.hidden||document.querySelector('dialog[open]')||document.querySelector('#reminder310')||[last.exported,last.dismissed310].some(x=>x&&new Date(x.time).toDateString()===today))return
  const note=document.createElement('aside')
  note.id='reminder310'
  note.style.cssText='position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:50%;transform:translateX(-50%);z-index:99999;width:min(94vw,405px);box-sizing:border-box;background:#075936;color:white;padding:10px 14px;border-radius:18px;display:flex;gap:8px;align-items:center;box-shadow:0 3px 14px #0003'
@@ -194,22 +148,19 @@ function remind310(){
  document.body.append(note)
  setTimeout(()=>note.remove(),11000)
 }
-function exportStock(value){vault310(value)}
-function plain310(){
- if(!confirm('Este JSON contém seus dados sem senha. Exportar para uso em uma versão antiga?'))return
- const value=db
+function exportStock(value){
  const data={...value,export24:{device,time:new Date().toISOString()}}
  const file=new Blob([JSON.stringify(data)],{type:'application/json'})
  if(file.size>128*1024*1024)alert('O arquivo ultrapassa o limite de 128 MB do programa Windows 2.3.')
  saveFile(file,'TechPlace-'+device+'-'+dateTime(new Date()).replaceAll(':','-')+'-v'+value.version+'.json')
- if(value===db){record302('exported',{version:value.version});if(view==='copies302')mania.paint()}
+ if(value===db){document.querySelector('#reminder310')?.remove();record302('exported',{version:value.version});if(view==='copies302')mania.paint()}
 }
 function stamp(value){
  const meta=value.export24||value.saved24
  return meta?meta.device+' · '+new Date(meta.time).toLocaleString('pt-BR'):'Origem e data desconhecidas'
 }
 function summary24(value){
- return (value.jobs||[]).length+' OS · '+(value.people||[]).length+((value.people||[]).length===1?' cliente · ':' clientes · ')+value.items.filter(p=>p.qty&&!p.trashedAt).length+' cadastros ativos · '+value.sales.filter(s=>!s.cancelled).length+' vendas · '+value.items.filter(p=>p.photo).length+' fotos'
+ return (value.debts||[]).length+' cobranças · '+(value.jobs||[]).length+' OS · '+(value.people||[]).length+((value.people||[]).length===1?' cliente · ':' clientes · ')+value.items.filter(p=>p.qty&&!p.trashedAt).length+' cadastros ativos · '+value.sales.filter(s=>!s.cancelled).length+' vendas · '+value.items.filter(p=>p.photo).length+' fotos'
 }
 async function restoreStock(value,source='Histórico local'){
  validateStock(value)
@@ -291,7 +242,7 @@ async function start24(){
  $('more24').disabled=false
  $('welcome24').hidden=!!db.version
  mania.openPage('activity')
- $('backup').textContent='Criar backup criptografado'
+ $('backup').textContent='Exportar backup JSON'
  setTimeout(remind310,2400)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)remind310()})
 }

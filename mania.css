@@ -413,3 +413,23 @@ body > header .brand {margin-right:0}
  body > header .brand {font-size:16px;gap:2px}
  body > header .brand small {display:none}
 }
+.tabs304 {grid-template-columns:1fr 1.1fr 1fr 1.3fr 1fr}
+.tabs304 button{font-size:clamp(9px,2.6vw,12px)}
+.ledger312{max-width:730px;margin:auto;padding-bottom:78px}
+.sum312,.filters312{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:14px 0}
+.sum312{padding:17px 11px;background:#08693f;color:white;border-radius:20px;font-size:12px}
+.sum312 b{display:block;margin-top:7px;font-size:clamp(14px,3.9vw,20px);font-variant-numeric:tabular-nums}
+.sum312 span:first-child{grid-column:1/-1;margin-bottom:10px}
+.sum312 span:first-child b{font-size:28px}
+.sum312 span:last-child{grid-column:2/-1;text-align:right}
+#portal .ledger312 button{padding:8px 11px;border-radius:12px;margin-right:4px;font-size:14px;text-align:center}
+#portal .filters312 button{margin:0;padding:6px;font-size:13px}
+#portal .ledger312 :is(.selected312,.receive312,.plus312){background:#087544;color:white}
+#portal .ledger312 .plus312{position:fixed;bottom:calc(94px + env(safe-area-inset-bottom));right:max(16px,calc((100vw - 760px)/2));width:54px;height:54px;padding:0;font:32px Arial;border-radius:50%;box-shadow:0 5px 20px #07533838;z-index:38}
+.debt312{border:1px solid var(--line);padding:14px;margin:10px 0;border-radius:17px}
+.debt312 summary{display:grid;grid-template-columns:1fr auto;gap:6px;cursor:pointer}
+.debt312 summary small{grid-column:1/-1}
+.debt312 section,.part312{border-top:1px solid var(--line);padding:12px 0;margin-top:10px}
+.debt312 small{margin:5px 0}
+#portal .debt312 .late{color:#db5245}
+#plan312 label{display:grid;gap:5px;margin:10px 0}

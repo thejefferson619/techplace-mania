@@ -1,6 +1,6 @@
 const mania=(()=>{
 const root=$('portal'),modal=$('osModal'),E=escapeText
-const sections=['menu','activity','alerts','account','work','clients','money','stats','prefs','profile','copies302']
+const sections=['menu','activity','debts','alerts','account','work','clients','money','stats','prefs','profile','copies302']
 const stages=['Recebido','Em diagnóstico','Aguardando aprovação','Aguardando peça','Aguardando reparo terceirizado','Em manutenção','Pronto para retirada','Sem reparo','Entregue']
 const colors=['#567699','#2773c4','#b27b00','#ce6109','#8057c7','#087544','#087544','#bc3947','#677782']
 const lanes=['Recebidos','Em andamento','Prontos','Entregues']
@@ -35,6 +35,7 @@ function openPage(v,id=''){
 function init(d){
  d.tasks??=[]
  if(!Array.isArray(d.tasks)||d.tasks.some(t=>!t||typeof t.text!=='string'||typeof t.done!=='boolean'||!/^[a-f0-9-]{36}$/.test(t.id)||!/^\d{4}-\d{2}-\d{2}$/.test(t.day)))throw Error('Lista de tarefas inválida.')
+ validateDebts(d)
  initLists(d)
  for(let k of ['jobs','people','expenses']){d[k]??=[];if(!Array.isArray(d[k])||new Set(d[k].map(x=>x.id)).size!==d[k].length)throw Error('Registros 3.0 inválidos.')}
  const valid=x=>Number.isSafeInteger(x)&&x>=0
@@ -43,8 +44,9 @@ function init(d){
  for(let x of d.expenses)if(!valid(x.amount)||!Number.isFinite(Date.parse(x.date)))throw Error('Lançamento inválido.')
  return d
 }
-const dashTabs={menu:'Início',activity:'Atividades',alerts:'Notificações',account:'Ajustes'}
+const dashTabs={menu:'Início',activity:'Atividades',debts:'A receber',alerts:'Notificações',account:'Ajustes'}
 const stroke={
+ debts:'M12 2v20M18 7c-2-4-12-4-12 1 0 5 12 2 12 8 0 5-10 5-12 1',
  menu:'M3 10l9-8 9 8v10q0 1-1 1h-5v-8H9v8H4q-1 0-1-1z',
  activity:'M8 5H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2 M9 2h6q1 0 1 1v3H8V3q0-1 1-1z M8 11h8m-8 5h6',
  alerts:'M4 17h16q-2-2-2-8a6 6 0 0 0-12 0q0 6-2 8z M10 21q2 2 4 0 M12 2v1',
@@ -221,7 +223,107 @@ function leave305(){
  button('close',missing.length?'Voltar à lista':'Fechar','','primary')
  modal.showModal();modal.scrollTop=0
 }
+const validDay=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\d$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s
+const remaining=p=>p.amount-sum(p.paid,x=>x.amount)
+const debtBalance=d=>sum(d.parts,remaining)
+function validateDebts(d){
+ d.debts??=[]
+ const positive=n=>Number.isSafeInteger(n)&&n>0
+ if(!Array.isArray(d.debts)||new Set(d.debts.map(x=>x.id)).size!==d.debts.length)throw Error('Lista de cobranças inválida.')
+ for(const x of d.debts){
+  if(typeof x.id!=='string'||!/^[-a-f0-9]{36}$/.test(x.id)||!d.people.some(p=>p.id===x.client)||!validDay(x.date)||typeof x.memo!=='string'||!Array.isArray(x.parts)||!x.parts.length||x.parts.length>120)throw Error('Cobrança inválida.')
+  for(const [i,p] of x.parts.entries()){
+   if(!positive(p.amount)||!validDay(p.due)||p.due<(x.parts[i-1]?.due||x.date)||!Array.isArray(p.paid)||p.paid.some(a=>!positive(a.amount)||!validDay(a.date)||a.date<x.date||typeof a.method!=='string')||remaining(p)<0)throw Error('Confira os valores e a ordem dos vencimentos.')
+  }
+ }
+}
+function monthDue(s,i){
+ const d=new Date(s+'T12:00'),day=d.getDate()
+ d.setDate(1);d.setMonth(d.getMonth()+i)
+ const end=new Date(d);end.setMonth(end.getMonth()+1,0)
+ d.setDate(Math.min(day,end.getDate()));return dateKey(d)
+}
+function schedule(total,n,first){
+ if(!validDay(first)||!Number.isInteger(n)||n<1||n>120||!Number.isSafeInteger(total)||total<n)return []
+ return Array.from({length:n},(_,i)=>({amount:Math.floor(total/n)+(i<total%n?1:0),due:monthDue(first,i),paid:[]}))
+}
+function debtForm(old){
+ const locked=old?.parts.some(p=>p.paid.length)
+ const options=db.people.filter(p=>!p.archived||p.id===old?.client).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>'<option value="'+E(p.id)+'" '+(old?.client===p.id?'selected':'')+'>'+E(p.name+' '+p.phone)+'</option>').join('')
+ const f=form3(old?'Editar cobrança':'Nova cobrança',
+ '<label class="wide">Cliente<select name="existing"><option value="">＋ Novo cliente</option>'+options+'</select></label>'+who()+
+ field('date','Data da dívida',old?.date||today(),'date','required max="'+today()+'"')+
+ field('memo','Descrição ou referência',old?.memo||'','text','maxlength="160" placeholder="Ex. PC gamer, OS 12"')+
+ amount('total','Valor total',old&&sum(old.parts,p=>p.amount))+field('count','Parcelas',String(old?.parts.length||1),'number','required min="1" max="120"')+
+ field('first','Primeiro vencimento',old?.parts[0].due||today(),'date','required')+
+ '<div class="wide" id="plan312"></div>',(d,v)=>{
+  const parts=schedule(cents(v.total),Number(v.count),v.first)
+  if(!parts.length)throw Error('Informe o valor e confira as parcelas.')
+  parts.forEach((p,i)=>{p.due=v['due'+i]||v.first;p.paid=old?.parts[i]?.paid||[]})
+  const row={id:old?.id||crypto.randomUUID(),client:v.existing||saveClient(d,v),memo:v.memo.trim(),date:v.date,parts}
+  if(old)d.debts[d.debts.findIndex(x=>x.id===old.id)]=row
+  else d.debts.push(row)
+  validateDebts(d);filter=-1;q=''
+ })
+ const a=f.elements
+ function toggle(){for(const k of ['who','tel']){a[k].disabled=!!a.existing.value;a[k].parentElement.style.display=a[k].disabled?'none':''}}
+ a.existing.onchange=toggle;toggle()
+ a.total.required=true
+ if(locked)for(const k of ['total','count','date'])a[k].readOnly=true
+ function preview(initial){
+  const parts=schedule(cents(a.total.value),Number(a.count.value),a.first.value)
+  $('plan312').innerHTML=parts.length?'<small>1ª parcela · '+cash(parts[0].amount)+'</small>'+parts.slice(1).map((p,i)=>field('due'+(i+1),(i+2)+'ª parcela · '+cash(p.amount),initial?old?.parts[i+1]?.due||p.due:p.due,'date','required')).join(''):'<small>Informe o valor para ver as parcelas.</small>'
+ }
+ for(const k of ['total','count','first'])a[k].oninput=()=>preview(false)
+ preview(true)
+}
+function receiptForm(d,i){
+ const p=d.parts[i]
+ const f=form3('Registrar pagamento','<div class="wide">'+E(client(d.client).name)+' · Parcela '+(i+1)+' · Saldo '+cash(remaining(p))+'</div>'+amount('amount','Valor recebido',remaining(p))+field('date','Data do pagamento',today(),'date','required min="'+d.date+'" max="'+today()+'"')+'<label>Forma de pagamento<select name="method">'+['Pix','Dinheiro','Cartão','Transferência','Outro'].map(s=>'<option>'+s+'</option>').join('')+'</select></label>',(data,v)=>{
+  const amount=cents(v.amount)
+  if(!(amount>0&&amount<=remaining(p)))throw Error('Confira o valor recebido. O limite é o saldo da parcela.')
+  data.debts.find(x=>x.id===d.id).parts[i].paid.push({amount,date:v.date,method:v.method})
+ },'Confirmar pagamento')
+ f.elements.amount.required=true
+}
+const overdue=p=>remaining(p)>0&&p.due<today()
+function debtList(){
+ const groups=new Map()
+ for(const d of db.debts){
+  const p=client(d.client)
+  if(!norm([p.name,p.phone,d.memo].join(' ')).includes(norm(q)))continue
+  if(!groups.has(p))groups.set(p,[])
+  groups.get(p).push(d)
+ }
+ const age=p=>Math.max(0,(Date.parse(today())-Date.parse(p.due))/86400000)
+ const entries=Array.from(groups,([p,rows])=>{
+  const parts=rows.flatMap(d=>d.parts),balance=sum(rows,debtBalance),due=parts.filter(remaining).map(x=>x.due).sort()[0]
+  return {p,rows,balance,due,late:parts.some(overdue)}
+ }).filter(x=>filter===2?!x.balance:filter===1?x.late:x.balance).sort((a,b)=>(a.due||'').localeCompare(b.due||''))
+ return entries.map(({p,rows,balance,due,late})=>'<details class="debt312"><summary><b>'+E(p.name)+'</b><strong>'+cash(balance)+'</strong><small class="'+(late?'late':'')+'">'+(late?age({due})+' dia(s) em atraso':due?'Vence '+fmt(due):'Quitado')+'</small></summary>'+
+ E(p.phone)+rows.map(d=>'<section><b>'+E(d.memo||'Cobrança')+' · '+fmt(d.date)+'</b><small>Total '+cash(sum(d.parts,x=>x.amount))+' · Saldo '+cash(debtBalance(d))+'</small>'+d.parts.map((x,i)=>{
+ const rest=remaining(x),key=d.id+':'+i
+ return '<div class="part312"><b>'+(i+1)+'/'+d.parts.length+' · '+fmt(x.due)+' · '+cash(x.amount)+'</b><small class="'+(overdue(x)?'late':'')+'">'+(rest?'Falta '+cash(rest)+(overdue(x)?' · '+age(x)+' dia(s) em atraso':x.due===today()?' · Vence hoje':''):'Quitada')+'</small>'+x.paid.map((a,j)=>'<small>'+fmt(a.date)+' · '+E(a.method)+' · '+cash(a.amount)+' '+button('debtUndo','Estornar',key+':'+j)+'</small>').join('')+(rest?button('debtPay','Registrar pagamento',key,'receive312'):'')+'</div>'
+ }).join('')+button('debtEdit','Editar',d.id)+(d.parts.some(x=>x.paid.length)?'':button('debtDelete','Excluir',d.id))+'</section>').join('')+'</details>').join('')||'<p>Nenhum cliente nesta lista.</p>'
+}
+function debtsPage(){
+ const all=db.debts.flatMap(d=>d.parts)
+ return '<div class="ledger312"><div class="sum312"><span>Saldo a receber<b>'+cash(sum(all,remaining))+'</b></span><span>Em atraso<b>'+cash(sum(all.filter(overdue),remaining))+'</b></span><span>Recebido<b>'+cash(sum(all,p=>p.amount-remaining(p)))+'</b></span></div>'+search('Cliente, telefone ou descrição')+'<div class="filters312">'+['Em aberto','Em atraso','Quitados'].map((s,i)=>button('debtFilter',s,i,Math.max(0,filter)===i?'selected312':'')).join('')+'</div><div id="debtResults">'+debtList()+'</div><small>Controle manual. Os pagamentos não geram novas vendas nem lançamentos no financeiro.</small><button class="plus312" aria-label="Nova cobrança" data-act="debtNew">＋</button></div>'
+}
+async function debtAction(act,id){
+ if(act==='debtNew')return debtForm()
+ if(act==='debtFilter'){filter=+id;paint();return}
+ const [key,i,j]=id.split(':'),data=structuredClone(db),d=data.debts.find(x=>x.id===key)
+ if(act==='debtEdit')return debtForm(d)
+ if(act==='debtPay')return receiptForm(d,+i)
+ if(act==='debtDelete'&&!d.parts.some(x=>x.paid.length)&&confirm('Excluir esta cobrança de '+client(d.client).name+'?'))data.debts.splice(data.debts.indexOf(d),1)
+ else if(act==='debtUndo'&&confirm('Estornar o pagamento de '+cash(d.parts[i].paid[j].amount)+'?'))d.parts[i].paid.splice(+j,1)
+ else return
+ await commitLocal(data,'Ajuste de cobrança');paint()
+}
+
 function other304(){
+ if(view==='debts')return debtsPage()
  const feed=(k,n,h)=>button('go','<b>'+E(n)+'</b><small>'+E(h)+'</small>',k,'feed304')
  if(view==='activity')return activity305()
  if(view==='alerts'){
@@ -629,7 +731,7 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.1 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.2 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
@@ -642,10 +744,9 @@ function backupPanel(){
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
  line('Última gravação local',dt(db.saved24?.time),summary24(db))+
  line('Aplicativo aberto em',dt(opened302))+'</div>'+
- button('proxy','Criar backup criptografado','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
- '<small>O banco e as cinco versões anteriores ficam neste aparelho. Só o arquivo protegido é criptografado. Restaurar substitui os dados atuais.</small>'+
- '<h3>Exportações protegidas solicitadas</h3>'+((a.protectedLog?.entries||[]).map(i=>line('Versão local '+i.version,dt(i.time))).join('')||'<small>Nenhuma ainda</small>')+
- '<small>Confira o arquivo em Arquivos. O app não consegue confirmar o destino final.</small>'+button('plain310','Exportar JSON sem senha (legado)')+'</div>'
+ button('proxy','Exportar backup JSON','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
+ '<small>Arquivo sem senha. Guarde em uma pasta privada. Restaurar substitui os dados atuais, inclusive as cobranças.</small></div>'
+
 }
 
 function paint(){
@@ -666,7 +767,7 @@ function paint(){
  results()
  return true
 }
-root.oninput=e=>{if(e.target.id==='find3'){q=e.target.value;results()}}
+root.oninput=e=>{if(e.target.id==='find3'){q=e.target.value;if(view==='debts')$('debtResults').innerHTML=debtList();else results()}}
 root.onchange=e=>{
  if(e.target.id==='layoutPicker'){
   preference = e.target.value
@@ -689,7 +790,7 @@ root.onclick=async e=>{
   if(id==='home')return openPage('home')
   return navigate(id)
  }
- if(act==='plain310'){plain310();return}
+ if(act.startsWith('debt'))return await debtAction(act,id)
  if(act==='proxy'){$(id).click();return}
  if(act==='tab'){enterPage();tab=+id;filter=-1;q='';paint();window.scrollTo(0,0);rememberPage();return}
  if(act==='read')return showJob(order(id))
@@ -727,7 +828,7 @@ root.onclick=async e=>{
  if(act==='delete302'){
   const d=structuredClone(db),p=d.people.find(x=>x.id===id)
   if(!p)return
-  const linked=d.jobs.some(x=>x.client===id)||d.sales.some(x=>x.clientId===id)
+  const linked=d.debts.some(x=>x.client===id)||d.jobs.some(x=>x.client===id)||d.sales.some(x=>x.clientId===id)
   const msg=p.archived?'Reativar o cadastro?':linked?'Este cliente possui histórico. Arquivar o cadastro e preservar as OS, garantias e vendas?':'Apagar o cadastro? As cópias anteriores continuarão no histórico de backups.'
   if(!confirm(p.name+' — '+msg))return
   if(p.archived||linked)p.archived=!p.archived
