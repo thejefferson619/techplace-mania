@@ -2,7 +2,7 @@ const device=/iPhone|iPod/.test(navigator.userAgent)?'iPhone':/iPad/.test(naviga
 let storage,writing=false
 const emptyStock=()=>({schema:15,version:0,items:[],sales:[],history:[],legacy:[],combos:[],imports:[]})
 function validateStock(data){
- const fail=()=>{throw Error('Arquivo incompatível ou incompleto. Use um backup JSON do TechPlace Mania 2.2 ou 2.3 ou 2.4 ou 3.0.')}
+ const fail=()=>{throw Error('Arquivo incompatível ou incompleto. Use um backup JSON do TechPlace Mania 2.2 ou 2.3 ou 2.4 ou 3.x.')}
  if(data?.schema!==15||!Array.isArray(data.items)||!Array.isArray(data.history))fail()
  if(data.version?.ok===true)data.version=1
  const integer=x=>Number.isSafeInteger(x)&&x>=0
@@ -148,28 +148,62 @@ function remind310(){
  document.body.append(note)
  setTimeout(()=>note.remove(),11000)
 }
-function exportStock(value){
- const data={...value,export24:{device,time:new Date().toISOString()}}
+const modules315=['items','sales','history','legacy','combos','imports','jobs','people','expenses','tasks','lists','debts']
+function counts315(v){
+ const parts=(v.debts||[]).flatMap(x=>x.parts)
+ return {...Object.fromEntries(modules315.map(k=>[k,v[k]?.length||0])),
+ pcs:v.items.filter(p=>p.pcParts).length,parts:parts.length,
+ payments:parts.reduce((n,p)=>n+p.paid.length,0),
+ photos:[...v.items,...(v.sales||[])].filter(p=>p.photo).length+(v.jobs||[]).reduce((n,j)=>n+j.photos.length,0)}
+}
+function full315(value){
+ const copy=validateStock(structuredClone(value))
+ let layout='auto'
+ try{layout=localStorage.getItem('techplace.layout')||layout}catch{}
+ copy.export24={device,time:new Date().toISOString(),app:'3.1.5',scope:'complete',layout,counts:counts315(copy)}
+ return copy
+}
+async function exportStock(value){
+ try{
+ if(writing)throw Error('Aguarde terminar a gravação e tente novamente.')
+ if(value===db){
+  const latest=await readLocal('current')
+  if(writing||value!==db||(latest?.version??0)!==value.version)throw Error('Dados alterados. Reabra o aplicativo antes de exportar.')
+ }
+ const data=full315(value)
  const file=new Blob([JSON.stringify(data)],{type:'application/json'})
- if(file.size>128*1024*1024)alert('O arquivo ultrapassa o limite de 128 MB do programa Windows 2.3.')
- saveFile(file,'TechPlace-'+device+'-'+dateTime(new Date()).replaceAll(':','-')+'-v'+value.version+'.json')
+ saveFile(file,'TechPlace-Completo-3.1.5-'+data.export24.time.slice(0,19).replaceAll(':','-')+'-v'+value.version+'.json')
  if(value===db){document.querySelector('#reminder310')?.remove();record302('exported',{version:value.version});if(view==='copies302')mania.paint()}
+ }catch(e){alert('Backup não gerado. '+e.message)}
 }
 function stamp(value){
  const meta=value.export24||value.saved24
- return meta?meta.device+' · '+new Date(meta.time).toLocaleString('pt-BR'):'Origem e data desconhecidas'
+ return meta?('TechPlace '+(meta.app||'')+' · '+meta.device+' · '+new Date(meta.time).toLocaleString('pt-BR')):'Origem e data desconhecidas'
 }
 function summary24(value){
- return (value.debts||[]).length+' cobranças · '+(value.jobs||[]).length+' OS · '+(value.people||[]).length+((value.people||[]).length===1?' cliente · ':' clientes · ')+value.items.filter(p=>p.qty&&!p.trashedAt).length+' cadastros ativos · '+value.sales.filter(s=>!s.cancelled).length+' vendas · '+value.items.filter(p=>p.photo).length+' fotos'
+ const a=counts315(value)
+ return a.items+' cadastros de estoque (inclui '+a.pcs+' PCs) · '+a.combos+' combos · '+a.sales+' vendas · '+a.history+' movimentações · '+a.jobs+' OS · '+a.people+' clientes · '+a.debts+' cobranças · '+a.parts+' parcelas · '+a.payments+' pagamentos de parcelas · '+a.expenses+' despesas · '+a.lists+' listas · '+a.tasks+' tarefas · '+a.photos+' fotos'
 }
-async function restoreStock(value,source='Histórico local'){
+function check315(value,local){
+ const meta=value?.export24
+ if(!local&&!meta&&(value?.stockSnapshot||value?.stockReview))throw Error('Arquivo de estoque avulso. Use Carregar estoque do arquivo em Ajustes.')
+ if(meta?.scope==='complete'){
+  if(modules315.some(k=>!Array.isArray(value[k])))throw Error('Backup incompleto. Nenhum dado foi substituído.')
+  validateStock(value)
+  if(Object.entries(counts315(value)).some(([k,n])=>meta.counts?.[k]!==n))throw Error('As quantidades divergem do resumo do backup. Confira o arquivo.')
+ }
+ const absent=modules315.filter(k=>!Array.isArray(value?.[k])&&db[k]?.length)
  validateStock(value)
+ return absent.length?'Cópia antiga ou parcial. Áreas ausentes ficarão vazias ou voltarão ao padrão. Confira os totais antes de substituir.\n':''
+}
+async function restoreStock(value,source='Histórico local',local=false){
+ const notice=check315(value,local)
  const older=Date.parse(value.saved24?.time||value.export24?.time)<Date.parse(db.saved24?.time)
  const warning=older?'Atenção, esta cópia é mais antiga.\n':''
  
- if(!confirm(warning+stamp(value)+'\n'+summary24(value)+'\n\nSubstituir todos os dados deste aparelho, inclusive clientes, financeiro e serviços?\nEstoque atual · '+summary24(db)+'\nA versão anterior ficará no histórico local.'))return
+ if(!confirm(notice+warning+stamp(value)+'\n'+summary24(value)+'\n\nSubstituir todos os dados deste aparelho, inclusive clientes, financeiro e serviços?\nNeste aparelho · '+summary24(db)+'\nA versão anterior ficará no histórico local.'))return
  const meta302={source,count:summary24(value),origin:value.export24?.time||value.saved24?.time}
- value.theme=db.theme==='dark'?'dark':'light'
+ value.theme=db.theme
  delete value.export24
  await commitLocal(value,'Restauração')
  record302('restore',meta302)
@@ -203,7 +237,7 @@ $('versions').onclick=async()=>{
   download.textContent='Exportar'
   download.onclick=()=>exportStock(value)
   restore.textContent='Restaurar'
-  restore.onclick=()=>restoreStock(structuredClone(value)).catch(e=>alert(e.message))
+  restore.onclick=()=>restoreStock(structuredClone(value),'Histórico local',true).catch(e=>alert(e.message))
   row.append(info,download,restore)
   list.append(row)
  }
@@ -242,7 +276,7 @@ async function start24(){
  $('more24').disabled=false
  $('welcome24').hidden=!!db.version
  mania.openPage('activity')
- $('backup').textContent='Exportar backup JSON'
+ $('backup').textContent='Efetuar backup completo'
  setTimeout(remind310,2400)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)remind310()})
 }

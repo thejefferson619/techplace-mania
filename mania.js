@@ -133,16 +133,36 @@ function listSection(list,items){
  '<form data-inline="'+id+'"><input aria-label="Adicionar em '+E(name)+'" placeholder="Adicionar item" maxlength="4000" enterkeyhint="done" value="'+E(notesDrafts.get(id)||'')+'"><button aria-label="Adicionar item" type="submit">＋</button></form>'+
  (id==='shopping'?button('leave305','Ir embora','','leave305'):'')+'</div></section>'
 }
+const periods315=['morning','afternoon','night']
+const skies315=[
+ 'M2 17h20M5 21h14M6 17a6 6 0 0 1 12 0M12 3v4M3 8l3 2M21 8l-3 2',
+ 'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
+ 'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z'
+]
+function sky315(all){
+ let body=''
+ const buttons=periods315.map((id,i)=>{
+  const name=E(db.lists.find(l=>l.id===id).name)
+  const rows=all.filter(t=>t.list===id).sort((a,b)=>Number(a.done)-Number(b.done))
+  const done=rows.filter(t=>t.done).length,n=rows.length,open=expanded.has(id)
+  const style='--tone:'+['#ffac58','#62eba7','#b69bff'][i]+';--pos:'+i*50+'%;--arc:'+(done/(n||1)*360)+'deg'
+  if(open)body='<div class="sheet315" id="list-'+id+'" style="'+style+';--tip:'+((i+.5)*100/3)+'%"><div class="head315"><strong>'+name+'</strong><small aria-live="polite">'+done+' de '+n+' feitas</small></div>'+
+   rows.map(taskRow).join('')+'<form data-inline="'+id+'"><button type="submit" aria-label="Adicionar tarefa em '+name+'">＋</button><input aria-label="Nova tarefa em '+name+'" placeholder="Nova tarefa · '+name+'" maxlength="4000" enterkeyhint="done" value="'+E(notesDrafts.get(id)||'')+'"></form></div>'
+  return '<button type="button" data-act="period315" data-id="'+id+'" aria-expanded="'+open+'" aria-label="'+name+', '+done+' de '+n+' concluídas" style="'+style+'"><span class="ring315"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+skies315[i]+'"/></svg>'+((n&&done===n)?'✓':n)+'</span></span>'+name+'</button>'
+ }).join('')
+ return '<div class="day315"><div class="sky315">'+buttons+'</div>'+body+'</div>'
+}
 function activity305(){
  const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  const all=tasks().filter(t=>!t.done||t.day===today()||!['morning','afternoon','night','shopping'].includes(t.list))
  const groups=[...new Set(db.lists.map(l=>l.group))]
  const content=groups.map(group=>{
-  const lists=db.lists.filter(l=>l.group===group)
+  const lists=db.lists.filter(l=>l.group===group&&(managing||!periods315.includes(l.id)))
+  if(!lists.length)return ""
   return '<section class="notesGroup"><h3>'+E(group)+'</h3>'+lists.map(list=>listSection(list,all.filter(t=>t.list===list.id))).join('')+'</section>'
  }).join('')
  return '<section class="daily305 notes309"><div class="noteTop"><div class="day303" data-day="'+today()+'">'+date+'</div>'+
- button('manageLists',managing?'Pronto':'Editar listas')+'</div><div class="notesGroups">'+content+'</div>'+
+ button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':sky315(all))+'<div class="notesGroups">'+content+'</div>'+
  (managing?button('newList','＋ Nova categoria'):'<button class="add305" data-act="add305" aria-label="Adicionar tarefa">+</button>')+'</section>'
 }
 function makeTask(text,list){
@@ -180,6 +200,7 @@ function add305(task){
    const dest=values.list
    if(task)Object.assign(data.tasks.find(t=>t.id===task.id),{text:lines,list:dest})
    else for(const text of lines.split(/\r?\n/).map(line=>line.trim()).filter(Boolean))data.tasks.push(makeTask(text,dest))
+   if(periods315.includes(dest))periods315.forEach(k=>expanded.delete(k))
    expanded.add(dest)
   },task?'Salvar':'Adicionar')
  if(task)form.querySelector('[data-act=removeNote]').onclick=async()=>{
@@ -784,21 +805,21 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.4 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.5 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
  const a=events302(),r=a.restore,x=a.exported
  const pending=x&&db.version>x.version?db.version-x.version:0
  const line=(t,s,h='')=>'<div class="line302"><small>'+t+'</small><b>'+E(s)+'</b><small>'+E(h)+'</small></div>'
- return '<div class="set302"><div class="box3"><strong>Backup neste aparelho</strong>'+
+ return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.5</strong>'+
  line('Última exportação solicitada',dt(x?.time),pending?pending+' gravações após a exportação':x&&x.version===db.version?'Versão atual · confira o arquivo salvo':'')+
  line('Última restauração concluída',dt(r?.time),r?.source||'')+
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
- line('Última gravação local',dt(db.saved24?.time),summary24(db))+
+ line('Dados incluídos na cópia',dt(db.saved24?.time),summary24(db))+
  line('Aplicativo aberto em',dt(opened302))+'</div>'+
- button('proxy','Exportar backup JSON','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
- '<small>Arquivo sem senha. Guarde em uma pasta privada. Restaurar substitui os dados atuais, inclusive as cobranças.</small></div>'
+ button('proxy','Efetuar backup completo','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
+ '<small>Inclui estoque, PCs, assistência, fotos, vendas, financeiro, cobranças, clientes, listas e tarefas. Tema e layout locais são mantidos ao restaurar. Arquivo sem senha. Guarde em uma pasta privada. Restaurar substitui os dados atuais, inclusive as cobranças.</small></div>'
 
 }
 
@@ -848,6 +869,16 @@ root.onclick=async e=>{
  if(act==='proxy'){$(id).click();return}
  if(act==='tab'){enterPage();tab=+id;filter=-1;q='';paint();window.scrollTo(0,0);rememberPage();return}
  if(act==='read')return showJob(order(id))
+ if(act==='period315'){
+  const open=expanded.has(id)
+  periods315.forEach(k=>expanded.delete(k))
+  if(!open)expanded.add(id)
+  paint()
+  root.querySelector('[data-act=period315][data-id="'+id+'"]')?.focus({preventScroll:true})
+  if(!open&&!matchMedia('(prefers-reduced-motion: reduce)').matches)
+   $('list-'+id)?.animate?.([{opacity:0,transform:'translateY(-10px)',clipPath:'inset(0 0 88% 0)'},{opacity:1,transform:'none',clipPath:'inset(0)'}],{duration:260,easing:'ease-out'})
+  return
+ }
  if(act==='foldNotes'){
   const section=$('list-'+id)
   if(expanded.has(id))expanded.delete(id)
