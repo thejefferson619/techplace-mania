@@ -927,12 +927,10 @@ function layoutPicker(){
  const options = Object.entries(layouts).map(([key,label]) =>
   '<option value="'+key+'" '+(key===preference?'selected':'')+'>'+label+'</option>'
  ).join('')
- return '<label class="layoutChoice"><span><b>Layout</b><small id="layoutStatus" aria-live="polite">'+
+ return '<label class="settingsRow319 settingsLayout319">'+settingsIcon319('device')+
+  '<span class="settingsText319"><strong>Layout</strong><small id="layoutStatus" aria-live="polite">'+
   layouts[document.documentElement.dataset.layout]+' · Neste navegador</small></span>'+
   '<select aria-label="Layout" id="layoutPicker">'+options+'</select></label>'
-}
-function stockButton(){
- return '<label class="stockLoad">Carregar estoque do arquivo<input hidden type="file" accept=".json,application/json" id="loadStock309"></label>'
 }
 async function loadStock(file){
  if(!file)return
@@ -962,24 +960,45 @@ root.addEventListener('change',event=>{
  }
 })
 
+function settingsIcon319(kind){
+ return '<span class="settingsIcon319" aria-hidden="true">'+glyph(kind)+'</span>'
+}
+function settingsRow319(action,id,kind,title,hint='',more=true){
+ const description=hint?'<small>'+E(hint)+'</small>':''
+ return button(action,settingsIcon319(kind)+'<span class="settingsText319"><strong>'+E(title)+'</strong>'+description+'</span>'+
+  (more?'<span class="settingsArrow319" aria-hidden="true">›</span>':''),id,'settingsRow319')
+}
+function settingsGroup319(title,rows){
+ return '<section class="settingsGroup319"><h3>'+E(title)+'</h3><div class="settingsList319">'+rows+'</div></section>'
+}
+const settingsDate319=value=>value?new Date(value).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):''
 function settings(){
- const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.8 · Dados locais</small></div>'
+ const last=settingsDate319(events302().exported?.time)
+ return '<div class="settings319">'+
+ settingsGroup319('Backup',settingsRow319('go','copies302','activity','Backup e restauração',last?'Última exportação · '+last:'Nenhuma exportação neste aparelho'))+
+ settingsGroup319('Importação',settingsRow319('proxy','loadStock309','home','Carregar estoque','Para iniciar com um arquivo de estoque')+
+  settingsRow319('proxy','kitImport','pending','Importar movimentações','Entradas e saídas pelo arquivo do KITT')+
+  '<input hidden type="file" accept=".json,application/json" id="loadStock309">')+
+ settingsGroup319('Aparência',layoutPicker())+
+ '<small class="settingsFooter319">TechPlace Mania 3.1.9 · Dados locais</small></div>'
 }
 function backupPanel(){
- const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
- const a=events302(),r=a.restore,x=a.exported
- const pending=x&&db.version>x.version?db.version-x.version:0
- const line=(t,s,h='')=>'<div class="line302"><small>'+t+'</small><b>'+E(s)+'</b><small>'+E(h)+'</small></div>'
- return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.8</strong>'+
- line('Última exportação solicitada',dt(x?.time),pending?pending+' gravações após a exportação':x&&x.version===db.version?'Versão atual · confira o arquivo salvo':'')+
- line('Última restauração concluída',dt(r?.time),r?.source||'')+
- (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
- line('Dados incluídos na cópia',dt(db.saved24?.time),summary24(db))+
- line('Aplicativo aberto em',dt(opened302))+'</div>'+
- button('proxy','Efetuar backup completo','backup','primary')+button('proxy','Restaurar arquivo','restore')+button('proxy','Histórico de cópias automáticas','versions')+
- '<small>Inclui estoque, PCs, assistência, fotos, vendas, financeiro, cobranças, clientes, listas e tarefas. Tema e layout locais são mantidos ao restaurar. Arquivo sem senha. Guarde em uma pasta privada. Restaurar substitui os dados atuais, inclusive as cobranças.</small></div>'
-
+ const events=events302(),restore=events.restore,exported=events.exported
+ const format=value=>settingsDate319(value)||'Sem registro neste aparelho'
+ const pending=exported&&db.version>exported.version?db.version-exported.version:0
+ const line=(label,value,note='')=>'<div class="settingsRow319 settingsInfo319"><span class="settingsText319"><strong>'+E(label)+'</strong><small>'+E(value)+'</small>'+
+  (note?'<small>'+E(note)+'</small>':'')+'</span></div>'
+ return '<div class="settings319">'+settingsGroup319('Cópias de segurança',
+  settingsRow319('proxy','backup','activity','Efetuar backup completo','Salvar uma cópia em arquivo',false)+
+  settingsRow319('proxy','restore','home','Restaurar arquivo','Recuperar dados de um backup',false)+
+  settingsRow319('proxy','versions','pending','Histórico de cópias automáticas'))+
+ settingsGroup319('Histórico',
+  line('Última exportação solicitada',format(exported?.time),pending?pending+' gravações após a exportação':'')+
+  line('Última restauração concluída',format(restore?.time),restore?.source||'')+
+  (restore?line('Conteúdo restaurado',restore.count,'Cópia de '+format(restore.origin)):'')+
+  line('Dados incluídos na cópia',format(db.saved24?.time),summary24(db))+
+  line('Aplicativo aberto em',format(opened302)))+
+ '<small class="settingsFooter319">O backup inclui os dados de todas as áreas. Guarde o arquivo em local privado. Restaurar substitui os dados atuais e preserva o tema e o layout do aparelho.</small></div>'
 }
 
 function paint(){

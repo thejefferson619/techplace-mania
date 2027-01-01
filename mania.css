@@ -591,3 +591,28 @@ body > header .topline{padding-right:156px}
 #gamerOverview318 strong{font-size:clamp(19px,5vw,27px);letter-spacing:-.03em;color:var(--green);font-variant-numeric:tabular-nums}
 .gamerValue318{grid-column:1/-1}
 @media(min-width:680px){#gamerOverview318{grid-template-columns:1fr 1fr 1.65fr}.gamerValue318{grid-column:auto}}
+
+.settings319{max-width:660px;width:100%;margin-inline:auto;padding-bottom:18px}
+.settingsGroup319{margin:0 0 20px}
+#portal .settingsGroup319 h3{margin:0 0 7px;padding-inline:3px;color:var(--muted);font-size:13px;font-weight:650;letter-spacing:.015em}
+.settingsList319{border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--paper)}
+#portal .settings319 .settingsRow319{
+ display:flex;align-items:center;gap:11px;width:100%;min-height:55px;padding:9px 12px;
+ border:0;border-radius:0;background:transparent;color:inherit;text-align:left;box-sizing:border-box
+}
+#portal .settings319 .settingsRow319+.settingsRow319{border-top:1px solid var(--line)}
+#portal .settings319 button.settingsRow319:hover{background:var(--soft)}
+.settingsText319{min-width:0;flex:1;display:grid;gap:3px;overflow-wrap:anywhere}
+.settingsText319 strong{font-size:15px;line-height:1.2;font-weight:650}
+#portal .settings319 small{display:block;color:var(--muted);font-size:12px;line-height:1.4}
+.settingsIcon319{
+ display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;
+ background:var(--soft);color:var(--green);border-radius:8px
+}
+#portal .settingsIcon319 svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.settingsArrow319{flex:none;color:var(--muted);font:20px/1 system-ui}
+#portal .settings319 .settingsLayout319 select{
+ width:auto;max-width:46%;min-height:40px;padding:6px 8px;margin:0;
+ border-radius:8px;border:1px solid var(--line);color:inherit;background:var(--soft);font-size:16px
+}
+.settingsFooter319{padding-inline:3px}

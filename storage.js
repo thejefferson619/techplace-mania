@@ -160,7 +160,7 @@ function full315(value){
  const copy=validateStock(structuredClone(value))
  let layout='auto'
  try{layout=localStorage.getItem('techplace.layout')||layout}catch{}
- copy.export24={device,time:new Date().toISOString(),app:'3.1.8',scope:'complete',layout,counts:counts315(copy)}
+ copy.export24={device,time:new Date().toISOString(),app:'3.1.9',scope:'complete',layout,counts:counts315(copy)}
  return copy
 }
 async function exportStock(value){
@@ -172,7 +172,7 @@ async function exportStock(value){
  }
  const data=full315(value)
  const file=new Blob([JSON.stringify(data)],{type:'application/json'})
- saveFile(file,'TechPlace-Completo-3.1.8-'+data.export24.time.slice(0,19).replaceAll(':','-')+'-v'+value.version+'.json')
+ saveFile(file,'TechPlace-Completo-3.1.9-'+data.export24.time.slice(0,19).replaceAll(':','-')+'-v'+value.version+'.json')
  if(value===db){document.querySelector('#reminder310')?.remove();record302('exported',{version:value.version});if(view==='copies302')mania.paint()}
  }catch(e){alert('Backup não gerado. '+e.message)}
 }
