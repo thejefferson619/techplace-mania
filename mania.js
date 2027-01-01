@@ -263,7 +263,7 @@ function debtForm(old){
   const row={id:old?.id||crypto.randomUUID(),client:v.existing||saveClient(d,v),memo:v.memo.trim(),date:v.date,parts}
   if(old)d.debts[d.debts.findIndex(x=>x.id===old.id)]=row
   else d.debts.push(row)
-  validateDebts(d);filter=-1;q=''
+  validateDebts(d);if(old)person=row.client;filter=-1;q=''
  })
  const a=f.elements
  function toggle(){for(const k of ['who','tel']){a[k].disabled=!!a.existing.value;a[k].parentElement.style.display=a[k].disabled?'none':''}}
@@ -288,24 +288,46 @@ function receiptForm(d,i){
  f.elements.amount.required=true
 }
 const overdue=p=>remaining(p)>0&&!!p.due&&p.due<today()
+const daysLate314=x=>Math.max(0,(Date.parse(today())-Date.parse(x.due))/86400000)
+const due314=x=>!x.due?'Sem vencimento':overdue(x)?daysLate314(x)+' dia(s) em atraso':x.due===today()?'Vence hoje':'Vence '+fmt(x.due)
+function avatar314(p){
+ const color=['#31785c','#7452a2','#996337','#37669b','#a74763'][p.name.charCodeAt(0)%5]
+ return '<i class="av314" style="background:'+color+'">'+E(Array.from(p.name.trim())[0]?.toUpperCase()||'?')+'</i>'
+}
 function debtList(){
  const groups=new Map()
  for(const d of db.debts){
   const p=client(d.client)
-  if(!norm([p.name,p.phone,d.memo].join(' ')).includes(norm(q)))continue
   if(!groups.has(p))groups.set(p,[])
   groups.get(p).push(d)
  }
- const age=p=>Math.max(0,(Date.parse(today())-Date.parse(p.due))/86400000)
- const entries=Array.from(groups,([p,rows])=>{
-  const parts=rows.flatMap(d=>d.parts),balance=sum(rows,debtBalance),due=parts.filter(remaining).map(x=>x.due).filter(Boolean).sort()[0]
-  return {p,rows,balance,due,late:parts.some(overdue)}
- }).filter(x=>filter===2?!x.balance:filter===1?x.late:x.balance).sort((a,b)=>(a.due||'').localeCompare(b.due||''))
- return entries.map(({p,rows,balance,due,late})=>'<details class="debt312"><summary><b>'+E(p.name)+'</b><strong>'+cash(balance)+'</strong><small class="'+(late?'late':'')+'">'+(late?age({due})+' dia(s) em atraso':due?'Vence '+fmt(due):balance?'Sem vencimento':'Quitado')+'</small></summary>'+
- E(p.phone)+rows.map(d=>'<section><b>'+E(d.memo||'Cobrança')+' · '+fmt(d.date)+'</b><small>Total '+cash(sum(d.parts,x=>x.amount))+' · Saldo '+cash(debtBalance(d))+'</small>'+d.parts.map((x,i)=>{
+ return Array.from(groups,([p,rows])=>{
+  const open=rows.filter(debtBalance),balance=sum(open,debtBalance)
+  const next=open.flatMap(d=>d.parts).filter(remaining).sort((a,b)=>(a.due||'z').localeCompare(b.due||'z'))[0]
+  return {p,rows,balance,next,active:open.length?open:rows}
+ }).filter(({p,rows,balance,next})=>(filter===2?!balance:filter===1?next&&overdue(next):balance)&&norm([p.name,p.phone,...rows.map(d=>d.memo)].join(' ')).includes(norm(q)))
+ .sort((a,b)=>b.balance-a.balance||a.p.name.localeCompare(b.p.name))
+ .map(({p,balance,next,active})=>{
+  const memo=active.length>1?active.length+' cobranças':active[0].memo.split('·')[0].trim()||'Cobrança'
+  const alert=next&&next.due&&next.due<=today()
+  return button('debtOpen',avatar314(p)+'<span><b>'+E(p.name)+'</b><small class="'+(alert&&overdue(next)?'late':'')+'">'+(alert?due314(next):E(memo))+'</small></span><b>'+cash(balance)+'</b><em>›</em>',p.id,'client314')
+ }).join('')||'<p class="empty314">Nenhum cliente nesta lista.</p>'
+}
+function debtProfile314(p,rows){
+ const parts=rows.flatMap(d=>d.parts),total=sum(parts,x=>x.amount),balance=sum(parts,remaining),paid=total-balance
+ const pct=balance?Math.min(99,Math.round(100*paid/total)):100
+ const done=parts.filter(x=>!remaining(x)).length
+ const next=rows.flatMap(d=>d.parts.map((x,i)=>({x,i,d}))).filter(o=>remaining(o.x)).sort((a,b)=>(a.x.due||'z').localeCompare(b.x.due||'z'))[0]
+ const steps=parts.length<=18?'<div class="steps314">'+parts.map(x=>'<i class="'+(!remaining(x)?'full':x.paid.length?'partial':'')+'">'+(!remaining(x)?'✓':'')+'</i>').join('')+'</div>':''
+ const main=next?'<div class="next314"><small>Próxima parcela · '+(next.i+1)+' de '+next.d.parts.length+'</small><b class="'+(overdue(next.x)?'late':'')+'">'+due314(next.x)+'</b><strong>'+cash(remaining(next.x))+'</strong></div>'+button('debtPay','Registrar pagamento',next.d.id+':'+next.i,'receive312 pay314'):'<p class="mint314">Saldo quitado ✓</p>'
+ return '<div class="ledger312">'+button('debtBack','‹ Todos os clientes','','back314')+
+ '<div class="sheet314"><div class="who314">'+avatar314(p)+'<div><h2>'+E(p.name)+'</h2><small>'+E(p.phone||'')+'</small></div><div class="ring314" style="--pct:'+pct+'%"><b>'+pct+'%</b></div></div>'+
+ '<p>'+E(rows.length===1?rows[0].memo:rows.length+' cobranças')+'</p><div class="pair314"><span>Saldo<b>'+cash(balance)+'</b></span><span>Pago<b class="mint314">'+cash(paid)+'</b></span></div>'+
+ steps+'<small>'+done+' de '+parts.length+' parcelas quitadas · Total '+cash(total)+'</small>'+main+
+ '<details class="debt312"><summary>Ver histórico e parcelas</summary>'+rows.map(d=>'<section><b>'+E(d.memo||'Cobrança')+' · '+fmt(d.date)+'</b><small>Total '+cash(sum(d.parts,x=>x.amount))+' · Saldo '+cash(debtBalance(d))+'</small>'+d.parts.map((x,i)=>{
  const rest=remaining(x),key=d.id+':'+i
- return '<div class="part312"><b>'+(i+1)+'/'+d.parts.length+' · '+(x.due?fmt(x.due):'Sem vencimento')+' · '+cash(x.amount)+'</b><small class="'+(overdue(x)?'late':'')+'">'+(rest?'Falta '+cash(rest)+(overdue(x)?' · '+age(x)+' dia(s) em atraso':x.due===today()?' · Vence hoje':''):'Quitada')+'</small>'+x.paid.map((a,j)=>'<small>'+(a.date?fmt(a.date):'Data não informada')+' · '+E(a.method)+' · '+cash(a.amount)+' '+button('debtUndo','Estornar',key+':'+j)+'</small>').join('')+(rest?button('debtPay','Registrar pagamento',key,'receive312'):'')+'</div>'
- }).join('')+button('debtEdit','Editar',d.id)+(d.parts.some(x=>x.paid.length)?'':button('debtDelete','Excluir',d.id))+'</section>').join('')+'</details>').join('')||'<p>Nenhum cliente nesta lista.</p>'
+ return '<div class="part312"><b>'+(i+1)+'/'+d.parts.length+' · '+(x.due?fmt(x.due):'Sem vencimento')+' · '+cash(x.amount)+'</b><small class="'+(overdue(x)?'late':'')+'">'+(rest?'Falta '+cash(rest)+(overdue(x)?' · '+daysLate314(x)+' dia(s) em atraso':x.due===today()?' · Vence hoje':''):'Quitada')+'</small>'+x.paid.map((a,j)=>'<small>'+(a.date?fmt(a.date):'Data não informada')+' · '+E(a.method)+' · '+cash(a.amount)+' '+button('debtUndo','Estornar',key+':'+j)+'</small>').join('')+(rest?button('debtPay','Registrar pagamento',key,'receive312'):'')+'</div>'
+ }).join('')+button('debtEdit','Editar',d.id)+(d.parts.some(x=>x.paid.length)?'':button('debtDelete','Excluir',d.id))+'</section>').join('')+'</details></div></div>'
 }
 async function importDebts313(file){
  if(!file)return
@@ -333,10 +355,15 @@ async function importDebts313(file){
  }catch(e){alert('Importação não realizada. '+e.message)}
 }
 function debtsPage(){
+ const rows=db.debts.filter(d=>d.client===person)
+ if(person&&rows.length)return debtProfile314(client(person),rows)
+ person=''
  const all=db.debts.flatMap(d=>d.parts)
- return '<div class="ledger312"><div class="sum312"><span>Saldo a receber<b>'+cash(sum(all,remaining))+'</b></span><span>Em atraso<b>'+cash(sum(all.filter(overdue),remaining))+'</b></span><span>Recebido<b>'+cash(sum(all,p=>p.amount-remaining(p)))+'</b></span></div>'+search('Cliente, telefone ou descrição')+'<label class="stockLoad">Importar cobranças<input id="import313" hidden type="file" accept=".json,application/json"></label><div class="filters312">'+['Em aberto','Em atraso','Quitados'].map((s,i)=>button('debtFilter',s,i,Math.max(0,filter)===i?'selected312':'')).join('')+'</div><div id="debtResults">'+debtList()+'</div><small>Controle manual. Os pagamentos não geram novas vendas nem lançamentos no financeiro.</small><button class="plus312" aria-label="Nova cobrança" data-act="debtNew">＋</button></div>'
+ return '<div class="ledger312"><div class="balance314">Saldo em aberto<b>'+cash(sum(all,remaining))+'</b></div><div class="search314">'+search('Buscar cliente')+'</div><div class="filters312">'+['Em aberto','Em atraso','Quitados'].map((s,i)=>button('debtFilter',s,i,Math.max(0,filter)===i?'selected312':'')).join('')+'</div><div id="debtResults">'+debtList()+'</div><details class="tools314"><summary>Resumo e importação</summary><p>Em atraso · '+cash(sum(all.filter(overdue),remaining))+'</p><p>Recebido · '+cash(sum(all,p=>p.amount-remaining(p)))+'</p><label class="stockLoad">Importar cobranças<input id="import313" hidden type="file" accept=".json,application/json"></label></details><button class="plus312" aria-label="Nova cobrança" data-act="debtNew">＋</button></div>'
 }
 async function debtAction(act,id){
+ if(act==='debtOpen'){enterPage();person=id;paint();window.scrollTo(0,0);rememberPage();return}
+ if(act==='debtBack'){history.back();return}
  if(act==='debtNew')return debtForm()
  if(act==='debtFilter'){filter=+id;paint();return}
  const [key,i,j]=id.split(':'),data=structuredClone(db),d=data.debts.find(x=>x.id===key)
@@ -757,7 +784,7 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.3 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.4 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
@@ -811,7 +838,7 @@ root.onclick=async e=>{
  const {act,id}=b.dataset
  try{
  if(act==='bench'){openPage('work');tab=+id;paint();rememberPage();return}
- if(act==='go'){if(id===view)return;
+ if(act==='go'){if(id===view){if(view==='debts'&&person)history.back();return}
   if(sections.includes(id)){openPage(id);if(id==='stats'){period=today().slice(0,7);paint()}return}
   if(id==='sales')saleFilters.division='Todas'
   if(id==='home')return openPage('home')
