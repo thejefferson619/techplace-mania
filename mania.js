@@ -56,7 +56,7 @@ const stroke={
  money:'M12 2v20 M17 6.5C15 3 7 4 7 8c0 5 10 2 10 8 0 4-8 5-11 1',
  prefs:'M10 2h4l.6 2.5 2 .9L19 4l2 3-1.6 2.1.6 2.1 2 1v3l-2.6.6-1.1 1.9.6 2.1-3 1.8-1.9-1.9h-4l-1.9 1.9-3-1.8.6-2.1-1.1-1.9-2.6-.6v-3l2-1 .6-2.1L3 7l2-3 2.4 1.4 2-.9z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
  stats:'M4 20v-6h3v6zM11 20V9h3v11zM18 20V4h3v16z',
- home:paths.home,clients:paths.clients,arrow:'M9 5l7 7-7 7'
+ device:paths.device,home:paths.home,clients:paths.clients,arrow:'M9 5l7 7-7 7'
 }
 const glyph=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+stroke[k]+'"/></svg>'
 const figures=d=>[d.jobs.length,d.people.filter(x=>!x.archived).length,total(d.items.filter(p=>confirmed(p)&&!p.pcParts))]
@@ -68,8 +68,7 @@ function baseline(d){
 function workbench(){
  const jobs=db.jobs.filter(o=>lane(o)<3)
  const a=pending305(false).filter(t=>checklistIds.includes(t.list)),b=pending305(true)
- const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
- return '<aside class="desk"><small>'+date+'</small><h2>Minha bancada</h2>'+[0,1,2].map(i=>button('bench','<span>'+lanes[i]+'</span><b>'+jobs.filter(o=>lane(o)===i).length+'</b>',i)).join('')+'<h3>Atividades</h3>'+button('jump305','Tarefas do dia <b>'+a.length+'</b>',0)+button('jump305','Lista de compras <b>'+b.length+'</b>',1)+button('go','Backup e restauração <b>›</b>','copies302','localcopy')+'</aside>'
+ return '<aside class="desk"><h2>Minha bancada</h2>'+[0,1,2].map(i=>button('bench','<span>'+lanes[i]+'</span><b>'+jobs.filter(o=>lane(o)===i).length+'</b>',i)).join('')+'<h3>Atividades</h3>'+button('jump305','Tarefas do dia <b>'+a.length+'</b>',0)+button('jump305','Lista de compras <b>'+b.length+'</b>',1)+button('go','Backup e restauração <b>›</b>','copies302','localcopy')+'</aside>'
 }
 function home304(){
  const values=figures(db),base=baseline(db).counts
@@ -78,8 +77,14 @@ function home304(){
   const trend=old===0?(v?'+'+v:'—'):pct?(pct>0?'↑ ':'↓ ')+Math.abs(pct)+'%':'0%'
   return button('go','<span>'+glyph(['activity','clients','home'][i])+s+'</span><b>'+v+'</b><small title="Variação desde o início do dia" class="'+(pct<0?'down':'')+'">'+trend+'</small>',['work','clients','home'][i])
  }).join('')
- const rows=[['work','Assistência Técnica'],['stockGamer','Estoque - TechPlace Gamer'],['stockMobile','Estoque - TechPlace Mobile'],['money','Financeiro'],['clients','Clientes'],['stats','Relatórios']]
- return '<div class="nums304">'+stats+'</div><div class="links304">'+rows.map(([k,s])=>button('go','<i>'+glyph(k.startsWith('stock')?'home':k==='clients'?'account':k)+'</i><span>'+s+glyph('arrow')+'</span>',k)).join('')+'</div>'+workbench()
+ const rows=[
+  ['work','Assistência Técnica','work'],['stockGamer','Estoque Gamer','home'],
+  ['stockMobile','Estoque Mobile','device'],['money','Financeiro','money'],
+  ['clients','Clientes','account'],['stats','Relatórios','stats']
+ ]
+ const tiles=rows.map(([key,label,art])=>button('go','<i>'+glyph(art)+'</i><strong>'+label+'</strong><span aria-hidden="true">↗</span>',key,'cube318 cube-'+key)).join('')
+ return '<div class="homeDate318"><time id="clock"></time></div><div class="nums304">'+stats+'</div><div class="homeGrid318">'+tiles+'</div>'+workbench()
+
 }
 const defaultLists = [
  ['morning','Manhã','Hoje'],['afternoon','Tarde','Hoje'],['night','Noite','Hoje'],
@@ -278,7 +283,6 @@ function selectPendingDetail(id){
 function activity305(){
  const daily=view==='activity'
  if(!daily&&shopping316)return shoppingPage316()
- const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  const all=tasks().filter(t=>!t.done||t.day===today()||!['morning','afternoon','night','shopping'].includes(t.list))
  if(!daily&&!managing)return pendingDetail?pendingDetailPage(all):pendingMosaic(all)
  const groups=[...new Set(db.lists.map(l=>l.group))]
@@ -287,7 +291,7 @@ function activity305(){
   if(!lists.length)return ""
   return '<section class="notesGroup"><h3>'+E(group)+'</h3>'+lists.map(list=>listSection(list,all.filter(t=>t.list===list.id))).join('')+'</section>'
  }).join('')
- return '<section class="daily305 notes309"><div class="noteTop"><div class="day303" data-day="'+today()+'">'+date+'</div>'+
+ return '<section class="daily305 notes309"><div class="noteTop"><div class="day303" data-day="'+today()+'" hidden></div>'+
  button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':sky315(all)+'<h3 class="cityHeading316">Cidades</h3>'+sky315(all,cityLists))+'<div class="notesGroups">'+content+'</div>'+
  (managing?button('newList','＋ Nova categoria'):'<button class="add305" data-act="add305" aria-label="Adicionar tarefa">+</button>')+'</section>'
 }
@@ -552,8 +556,7 @@ function work(){
  if(tab>=0)return '<div class="row3">'+button('tab','‹ Painel',-1)+'<strong>'+lanes[tab]+' · '+db.jobs.filter(o=>lane(o)===tab).length+'</strong></div>'+search('Cliente, aparelho ou OS')+
  (tab===1?'<div class="strip">'+[-1,1,2,3,4,5].map(i=>button('filter',stages[i]||'Todos',i,i===filter?'on':'')).join('')+'</div>':'')+
  '<div id="results3" class="cards3 jobs303"></div>'+popup()
- const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'})
- return '<div class="day303" data-day="'+today()+'">'+date+'</div><h3>Serviços</h3><div class="lane303">'+lanes.map((s,i)=>{
+ return '<div class="day303" data-day="'+today()+'" hidden></div><h3>Serviços</h3><div class="lane303">'+lanes.map((s,i)=>{
  const rows=db.jobs.filter(o=>lane(o)===i),delays=rows.filter(late).length
  return button('tab','<span style="--dot:'+colors[[0,5,6,8][i]]+'" class="status3">'+s+'</span><b>'+rows.length+'</b>'+(delays?'<small class="late">'+delays+' em atraso</small>':''),i)
  }).join('')+'</div>'+popup()
@@ -961,14 +964,14 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.7 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.8 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
  const a=events302(),r=a.restore,x=a.exported
  const pending=x&&db.version>x.version?db.version-x.version:0
  const line=(t,s,h='')=>'<div class="line302"><small>'+t+'</small><b>'+E(s)+'</b><small>'+E(h)+'</small></div>'
- return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.7</strong>'+
+ return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.8</strong>'+
  line('Última exportação solicitada',dt(x?.time),pending?pending+' gravações após a exportação':x&&x.version===db.version?'Versão atual · confira o arquivo salvo':'')+
  line('Última restauração concluída',dt(r?.time),r?.source||'')+
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
@@ -990,7 +993,7 @@ function paint(){
  $('fast242').hidden=active
  $('menu3').hidden=active
  if(!active)return false
- if(dashboard){root.innerHTML=menuPage();return true}
+ if(dashboard){root.innerHTML=menuPage();if(view==='menu')clock();return true}
  const title={work:'Assistência Técnica',clients:'Clientes',money:'Financeiro',stats:'Relatórios',prefs:'Ajustes',copies302:'Backup',profile:'Ficha do cliente'}
  const start=view==='menu'?'':'<div class="row3 nav3">'+button('go','‹ Menu','menu')+(view==='copies302'?button('go','‹ Ajustes','account'):'')+(view==='profile'?button('go','Clientes','clients'):'')+'<h2>'+title[view]+'</h2></div>'
  root.innerHTML=start+({menu:menuPage,work,clients:()=>'<div class="row3">'+search('Nome ou WhatsApp')+button('client','＋ Cliente','','primary')+button('filter',filter===10?'Ativos':'Arquivados',filter===10?-1:10)+'</div><div class="cards3" id="results3"></div>',profile,money:()=>finance(false),stats:()=>finance(true),prefs:settings,copies302:backupPanel})[view]()
