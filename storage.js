@@ -160,7 +160,7 @@ function full315(value){
  const copy=validateStock(structuredClone(value))
  let layout='auto'
  try{layout=localStorage.getItem('techplace.layout')||layout}catch{}
- copy.export24={device,time:new Date().toISOString(),app:'3.1.5',scope:'complete',layout,counts:counts315(copy)}
+ copy.export24={device,time:new Date().toISOString(),app:'3.1.6',scope:'complete',layout,counts:counts315(copy)}
  return copy
 }
 async function exportStock(value){
@@ -172,7 +172,7 @@ async function exportStock(value){
  }
  const data=full315(value)
  const file=new Blob([JSON.stringify(data)],{type:'application/json'})
- saveFile(file,'TechPlace-Completo-3.1.5-'+data.export24.time.slice(0,19).replaceAll(':','-')+'-v'+value.version+'.json')
+ saveFile(file,'TechPlace-Completo-3.1.6-'+data.export24.time.slice(0,19).replaceAll(':','-')+'-v'+value.version+'.json')
  if(value===db){document.querySelector('#reminder310')?.remove();record302('exported',{version:value.version});if(view==='copies302')mania.paint()}
  }catch(e){alert('Backup não gerado. '+e.message)}
 }
@@ -189,7 +189,6 @@ function check315(value,local){
  if(!local&&!meta&&(value?.stockSnapshot||value?.stockReview))throw Error('Arquivo de estoque avulso. Use Carregar estoque do arquivo em Ajustes.')
  if(meta?.scope==='complete'){
   if(modules315.some(k=>!Array.isArray(value[k])))throw Error('Backup incompleto. Nenhum dado foi substituído.')
-  validateStock(value)
   if(Object.entries(counts315(value)).some(([k,n])=>meta.counts?.[k]!==n))throw Error('As quantidades divergem do resumo do backup. Confira o arquivo.')
  }
  const absent=modules315.filter(k=>!Array.isArray(value?.[k])&&db[k]?.length)
@@ -274,8 +273,9 @@ async function start24(){
  applyTheme()
  render()
  $('more24').disabled=false
+ $('notifications316').disabled=false
  $('welcome24').hidden=!!db.version
- mania.openPage('activity')
+ mania.openPage('menu')
  $('backup').textContent='Efetuar backup completo'
  setTimeout(remind310,2400)
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)remind310()})

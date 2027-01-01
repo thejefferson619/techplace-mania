@@ -492,3 +492,30 @@ body > header .brand {margin-right:0}
 #portal .sheet315 form input{background:transparent;padding-left:0}
 #portal .sheet315 form button{background:#087544;color:white;border-radius:50%;width:40px;min-height:40px;padding:0}
 .sheet315 form{margin-top:8px}
+
+body > #notifications316 {
+ position:fixed;top:calc(11px + env(safe-area-inset-top));
+ right:calc(max(12px,env(safe-area-inset-right)) + 52px);
+ display:grid;place-items:center;z-index:52;width:44px;height:44px;padding:0;
+ border:1px solid var(--line);border-radius:50%;background:var(--paper);color:#087544;
+}
+.dark body > #notifications316{color:#78e6ae;background:#173a2b}
+#notifications316 svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+body > #more24{right:calc(max(12px,env(safe-area-inset-right)) + 104px)}
+body > header .topline{padding-right:156px}
+#portal .head304,#portal .nav3{padding-right:106px}
+#portal .head304{font-size:clamp(15px,4.6vw,22px)}
+.tabs304{grid-template-columns:.8fr 1fr 1.2fr 1fr .85fr}
+#branchTitle316{font-size:clamp(19px,4.8vw,29px);margin:0}
+.cityHeading316{max-width:510px;margin:0 auto 13px;font-size:21px}
+.city316 .ring315>span{background:radial-gradient(ellipse at top,color-mix(in srgb,var(--tone) 58%,#202b32),#172525 73%)}
+.stockPending316{margin-bottom:20px}
+.stockPending316 h4{font-size:18px;margin:0 0 8px}
+#portal .stockPending316 :is(.noteTitle,[data-act=stockPending316]){font-size:15px}
+#portal .stockPending316 [data-act=stockPending316]{color:var(--green);padding-inline:0}
+#portal .stockPending316 .createShopping316{display:block;width:100%;background:#087544;color:white}
+#portal .stockPending316 .createShopping316:disabled{opacity:.45;cursor:default}
+#portal .openShopping316{margin-bottom:18px}
+.shopping316{max-width:650px;margin:auto;padding-bottom:90px}
+.shopping316 .box3{margin:14px 0}
+.shopping316 .noteRow label{min-height:48px}

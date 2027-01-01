@@ -1,6 +1,6 @@
 const mania=(()=>{
 const root=$('portal'),modal=$('osModal'),E=escapeText
-const sections=['menu','activity','debts','alerts','account','work','clients','money','stats','prefs','profile','copies302']
+const sections=['menu','activity','pending','debts','alerts','account','work','clients','money','stats','prefs','profile','copies302']
 const stages=['Recebido','Em diagnóstico','Aguardando aprovação','Aguardando peça','Aguardando reparo terceirizado','Em manutenção','Pronto para retirada','Sem reparo','Entregue']
 const colors=['#567699','#2773c4','#b27b00','#ce6109','#8057c7','#087544','#087544','#bc3947','#677782']
 const lanes=['Recebidos','Em andamento','Prontos','Entregues']
@@ -28,9 +28,9 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'
 const button=(a,t,id='',c='')=>'<button type="button" class="'+c+'" data-act="'+a+'" data-id="'+E(id)+'">'+t+'</button>'
 const mCards=a=>'<div class="metrics">'+a.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'
 let tab=-1,filter=-1,q='',person='',period='',draft=false
-const get=()=>({tab,filter,q,person,period})
+const get=()=>({tab,filter,q,person,period,shopping316})
 function openPage(v,id=''){
- enterPage();tab=filter=-1;q=period='';person=id;view=v;category=selected='';render();window.scrollTo(0,0);rememberPage()
+ enterPage();shopping316=false;tab=filter=-1;q=period='';person=id;view=v;category=selected='';render();window.scrollTo(0,0);rememberPage()
 }
 function init(d){
  d.tasks??=[]
@@ -44,8 +44,9 @@ function init(d){
  for(let x of d.expenses)if(!valid(x.amount)||!Number.isFinite(Date.parse(x.date)))throw Error('Lançamento inválido.')
  return d
 }
-const dashTabs={menu:'Início',activity:'Atividades',debts:'A receber',alerts:'Notificações',account:'Ajustes'}
+const dashTabs={menu:'Início',activity:'Checklist',pending:'Pendências',debts:'A receber',account:'Ajustes'}
 const stroke={
+ pending:'M4 6h16M4 12h16M4 18h10',
  debts:'M12 2v20M18 7c-2-4-12-4-12 1 0 5 12 2 12 8 0 5-10 5-12 1',
  menu:'M3 10l9-8 9 8v10q0 1-1 1h-5v-8H9v8H4q-1 0-1-1z',
  activity:'M8 5H6q-2 0-2 2v13q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2 M9 2h6q1 0 1 1v3H8V3q0-1 1-1z M8 11h8m-8 5h6',
@@ -66,7 +67,7 @@ function baseline(d){
 }
 function workbench(){
  const jobs=db.jobs.filter(o=>lane(o)<3)
- const a=pending305(false),b=pending305(true)
+ const a=pending305(false).filter(t=>checklistIds.includes(t.list)),b=pending305(true)
  const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  return '<aside class="desk"><small>'+date+'</small><h2>Minha bancada</h2>'+[0,1,2].map(i=>button('bench','<span>'+lanes[i]+'</span><b>'+jobs.filter(o=>lane(o)===i).length+'</b>',i)).join('')+'<h3>Atividades</h3>'+button('jump305','Tarefas do dia <b>'+a.length+'</b>',0)+button('jump305','Lista de compras <b>'+b.length+'</b>',1)+button('go','Backup e restauração <b>›</b>','copies302','localcopy')+'</aside>'
 }
@@ -77,13 +78,15 @@ function home304(){
   const trend=old===0?(v?'+'+v:'—'):pct?(pct>0?'↑ ':'↓ ')+Math.abs(pct)+'%':'0%'
   return button('go','<span>'+glyph(['activity','clients','home'][i])+s+'</span><b>'+v+'</b><small title="Variação desde o início do dia" class="'+(pct<0?'down':'')+'">'+trend+'</small>',['work','clients','home'][i])
  }).join('')
- const rows=[['work','Assistência Técnica'],['home','Estoque'],['money','Financeiro'],['clients','Clientes'],['stats','Relatórios']]
- return '<div class="nums304">'+stats+'</div><div class="links304">'+rows.map(([k,s])=>button('go','<i>'+glyph(k==='clients'?'account':k)+'</i><span>'+s+glyph('arrow')+'</span>',k)).join('')+'</div>'+workbench()
+ const rows=[['work','Assistência Técnica'],['stockGamer','Estoque - TechPlace Gamer'],['stockMobile','Estoque - TechPlace Mobile'],['money','Financeiro'],['clients','Clientes'],['stats','Relatórios']]
+ return '<div class="nums304">'+stats+'</div><div class="links304">'+rows.map(([k,s])=>button('go','<i>'+glyph(k.startsWith('stock')?'home':k==='clients'?'account':k)+'</i><span>'+s+glyph('arrow')+'</span>',k)).join('')+'</div>'+workbench()
 }
 const defaultLists = [
  ['morning','Manhã','Hoje'],['afternoon','Tarde','Hoje'],['night','Noite','Hoje'],
  ['fortaleza','Fortaleza','Cidades'],['horizonte','Horizonte','Cidades'],['pacajus','Pacajus','Cidades'],
  ['urgent','Pendências urgentes','Pendências'],['later','Pendências não urgentes','Pendências'],['ideas','Ideias','Pendências'],
+ ['stock-gamer','Estoque - TechPlace Gamer','TechPlace'],['stock-mobile','Estoque - TechPlace Mobile','TechPlace'],
+ ['fortaleza-shopping','Compras em Fortaleza','TechPlace'],
  ['shop','Atividades da empresa','TechPlace'],['shopping','Lista de compras','TechPlace'],
  ['study','Estudos para aprofundar','Estudos e conhecimento'],['learn','Aprendizado técnico','Estudos e conhecimento'],['discover','Descobrir e pesquisar','Estudos e conhecimento']
 ].map(([id,name,group])=>({id,name,group}))
@@ -117,7 +120,6 @@ const notesDrafts = new Map()
 let managing = false
 const isBuy = task=>task.kind==='shopping'
 const pending305 = buy=>tasks().filter(task=>isBuy(task)===buy&&!task.done)
-const listOptions = selected=>db.lists.map(list=>'<option value="'+list.id+'" '+(list.id===selected?'selected':'')+'>'+E(list.name)+'</option>').join('')
 function taskRow(task){
  return '<div class="noteRow"><label><input type="checkbox" aria-label="Concluir '+E(task.text)+'" data-task="'+task.id+'" '+(task.done?'checked':'')+'><span>'+E(task.text)+'</span></label>'+
  '<button data-act="editNote" data-id="'+task.id+'" aria-label="Editar tarefa">···</button></div>'
@@ -130,7 +132,7 @@ function listSection(list,items){
  return '<section class="notesList" id="list-'+id+'"><button class="noteTitle" data-act="foldNotes" data-id="'+id+'" aria-expanded="'+open+'">'+
  '<span>'+E(name)+'</span>'+(left?'<b>'+left+'</b>':'')+'<i>›</i></button>'+
  '<div class="noteBody" '+(open?'':'hidden')+'>'+items.map(taskRow).join('')+
- '<form data-inline="'+id+'"><input aria-label="Adicionar em '+E(name)+'" placeholder="Adicionar item" maxlength="4000" enterkeyhint="done" value="'+E(notesDrafts.get(id)||'')+'"><button aria-label="Adicionar item" type="submit">＋</button></form>'+
+ (stockLists.includes(id)?'':'<form data-inline="'+id+'"><input aria-label="Adicionar em '+E(name)+'" placeholder="Adicionar item" maxlength="4000" enterkeyhint="done" value="'+E(notesDrafts.get(id)||'')+'"><button aria-label="Adicionar item" type="submit">＋</button></form>')+
  (id==='shopping'?button('leave305','Ir embora','','leave305'):'')+'</div></section>'
 }
 const periods315=['morning','afternoon','night']
@@ -139,30 +141,103 @@ const skies315=[
  'M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2',
  'M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z'
 ]
-function sky315(all){
+const cityLists = ['fortaleza','horizonte','pacajus']
+const checklistGroups = [periods315,cityLists]
+const checklistIds = checklistGroups.flat()
+const stockLists = ['stock-gamer','stock-mobile']
+const stockBranches = ['Gamer','Mobile']
+let shopping316 = false
+
+function stockPending316(){
+ const pending = stockLists.some(id=>db.tasks.some(t=>t.list===id&&!t.done))
+ return '<section class="notesGroup stockPending316"><h3>TechPlace</h3><div class="box3"><h4>Pendências de estoque</h4>'+
+ stockLists.map((id,i)=>listSection(db.lists.find(l=>l.id===id),db.tasks.filter(t=>t.list===id&&!t.done))).join('')+
+ button('stockPending316','＋ Adicionar produto')+
+ '<button type="button" class="createShopping316" data-act="createShopping316" '+(pending?'':'disabled')+'>Criar lista de produtos</button></div></section>'
+}
+
+function shoppingPage316(){
+ const sources = new Map(db.tasks.filter(t=>stockLists.includes(t.list)).map(t=>[t.id,t]))
+ const rows = db.tasks.filter(t=>t.list==='fortaleza-shopping'&&sources.has(t.stockSource))
+ return '<section class="notes309 shopping316">'+button('backShopping316','‹ Pendências')+'<h2>Compras em Fortaleza</h2>'+
+ stockLists.map((id,i)=>{
+  const items=rows.filter(t=>sources.get(t.stockSource).list===id)
+  return '<div class="box3"><h3>TechPlace '+stockBranches[i]+'</h3>'+
+   (items.length?items.map(t=>taskRow({...t,text:sources.get(t.stockSource).text})).join(''):'<p>Nenhum produto nesta lista.</p>')+'</div>'
+ }).join('')+button('finishShopping316','Ir embora','','leave305')+'</section>'
+}
+
+function addStockPending316(task){
+ const options=stockLists.map((id,i)=>'<option value="'+id+'" '+(task?.list===id?'selected':'')+'>TechPlace '+stockBranches[i]+'</option>').join('')
+ const form=form3(task?'Editar pendência de estoque':'Adicionar pendência de estoque',
+  '<label class="wide">Divisão<select name="branch">'+options+'</select></label>'+
+  '<label class="wide">Produto<input name="product" required maxlength="160" value="'+E(task?.text||'')+'"></label>',
+  (data,values)=>{
+   const product=values.product.trim()
+   if(!product||!stockLists.includes(values.branch))throw Error('Informe o produto e a divisão.')
+   if(task)Object.assign(data.tasks.find(t=>t.id===task.id),{text:product,list:values.branch})
+   else data.tasks.push(makeTask(product,values.branch))
+   expanded.add(values.branch)
+  })
+ if(task){
+  const remove=document.createElement('button')
+  remove.type='button'
+  remove.textContent='Excluir pendência'
+  form.append(remove)
+  remove.onclick=async()=>{
+   if(!confirm('Excluir esta pendência de estoque?'))return
+   await saveTasks(rows=>{
+    for(let i=rows.length-1;i>=0;i--)if(rows[i].id===task.id||rows[i].stockSource===task.id)rows.splice(i,1)
+   })
+   if(!db.tasks.some(t=>t.id===task.id))modal.close()
+  }
+ }
+ form.elements.product.focus()
+}
+
+async function createShopping316(){
+ const data=structuredClone(db)
+ const pending=data.tasks.filter(t=>stockLists.includes(t.list)&&!t.done)
+ if(!pending.length)return
+ const linked=new Set(data.tasks.map(t=>t.stockSource))
+ for(const task of pending){
+  if(!linked.has(task.id))data.tasks.push({...makeTask(task.text,'fortaleza-shopping'),stockSource:task.id})
+ }
+ await commitLocal(data,'Lista de compras de Fortaleza')
+ enterPage()
+ shopping316=true
+ paint()
+ window.scrollTo(0,0)
+ rememberPage()
+}
+
+function sky315(all,ids=periods315){
+ const city=ids===cityLists
  let body=''
- const buttons=periods315.map((id,i)=>{
+ const buttons=ids.map((id,i)=>{
   const name=E(db.lists.find(l=>l.id===id).name)
   const rows=all.filter(t=>t.list===id).sort((a,b)=>Number(a.done)-Number(b.done))
   const done=rows.filter(t=>t.done).length,n=rows.length,open=expanded.has(id)
   const style='--tone:'+['#ffac58','#62eba7','#b69bff'][i]+';--pos:'+i*50+'%;--arc:'+(done/(n||1)*360)+'deg'
   if(open)body='<div class="sheet315" id="list-'+id+'" style="'+style+';--tip:'+((i+.5)*100/3)+'%"><div class="head315"><strong>'+name+'</strong><small aria-live="polite">'+done+' de '+n+' feitas</small></div>'+
    rows.map(taskRow).join('')+'<form data-inline="'+id+'"><button type="submit" aria-label="Adicionar tarefa em '+name+'">＋</button><input aria-label="Nova tarefa em '+name+'" placeholder="Nova tarefa · '+name+'" maxlength="4000" enterkeyhint="done" value="'+E(notesDrafts.get(id)||'')+'"></form></div>'
-  return '<button type="button" data-act="period315" data-id="'+id+'" aria-expanded="'+open+'" aria-label="'+name+', '+done+' de '+n+' concluídas" style="'+style+'"><span class="ring315"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+skies315[i]+'"/></svg>'+((n&&done===n)?'✓':n)+'</span></span>'+name+'</button>'
+  return '<button type="button" data-act="period315" data-id="'+id+'" aria-expanded="'+open+'" aria-label="'+name+', '+done+' de '+n+' concluídas" style="'+style+'"><span class="ring315"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+(city?'M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0M15 10a3 3 0 1 0-6 0 3 3 0 1 0 6 0':skies315[i])+'"/></svg>'+((n&&done===n)?'✓':n)+'</span></span>'+name+'</button>'
  }).join('')
- return '<div class="day315"><div class="sky315">'+buttons+'</div>'+body+'</div>'
+ return '<div class="day315'+(city?' city316':'')+'"><div class="sky315">'+buttons+'</div>'+body+'</div>'
 }
 function activity305(){
+ const daily=view==='activity'
+ if(!daily&&shopping316)return shoppingPage316()
  const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  const all=tasks().filter(t=>!t.done||t.day===today()||!['morning','afternoon','night','shopping'].includes(t.list))
  const groups=[...new Set(db.lists.map(l=>l.group))]
  const content=groups.map(group=>{
-  const lists=db.lists.filter(l=>l.group===group&&(managing||!periods315.includes(l.id)))
+  const lists=db.lists.filter(l=>l.group===group&&!stockLists.includes(l.id)&&l.id!=='fortaleza-shopping'&&(daily?managing&&checklistIds.includes(l.id):!checklistIds.includes(l.id)))
   if(!lists.length)return ""
   return '<section class="notesGroup"><h3>'+E(group)+'</h3>'+lists.map(list=>listSection(list,all.filter(t=>t.list===list.id))).join('')+'</section>'
  }).join('')
  return '<section class="daily305 notes309"><div class="noteTop"><div class="day303" data-day="'+today()+'">'+date+'</div>'+
- button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':sky315(all))+'<div class="notesGroups">'+content+'</div>'+
+ button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':daily?sky315(all)+'<h3 class="cityHeading316">Cidades</h3>'+sky315(all,cityLists):stockPending316())+(daily||managing?'':db.tasks.some(t=>t.list==='fortaleza-shopping')?button('openShopping316','Abrir compras em Fortaleza','','openShopping316'):'')+'<div class="notesGroups">'+content+'</div>'+
  (managing?button('newList','＋ Nova categoria'):'<button class="add305" data-act="add305" aria-label="Adicionar tarefa">+</button>')+'</section>'
 }
 function makeTask(text,list){
@@ -189,9 +264,10 @@ root.addEventListener('submit',async event=>{
  }catch(error){input.readOnly=false;alert(error.message)}
 })
 function add305(task){
- const list=task?.list||[...expanded].at(-1)||currentPeriod()
+ const choices=db.lists.filter(l=>!stockLists.includes(l.id)&&l.id!=='fortaleza-shopping'&&(view==='activity'?checklistIds.includes(l.id):!checklistIds.includes(l.id)))
+ const list=task?.list||[...expanded].reverse().find(id=>choices.some(l=>l.id===id))||choices[0]?.id
  const form=form3(task?'Editar tarefa':'Adicionar tarefa',
-  '<label class="wide">Categoria<select name="list">'+listOptions(list)+'</select></label>'+
+  '<label class="wide">Categoria<select name="list">'+choices.map(l=>'<option value="'+E(l.id)+'" '+(l.id===list?'selected':'')+'>'+E(l.name)+'</option>').join('')+'</select></label>'+
   '<label class="wide">'+(task?'Tarefa':'Uma tarefa por linha')+'<textarea name="lines" required maxlength="4000" rows="3">'+E(task?.text)+'</textarea></label>'+
   (task?button('removeNote','Excluir tarefa'):''),
   (data,values)=>{
@@ -200,7 +276,7 @@ function add305(task){
    const dest=values.list
    if(task)Object.assign(data.tasks.find(t=>t.id===task.id),{text:lines,list:dest})
    else for(const text of lines.split(/\r?\n/).map(line=>line.trim()).filter(Boolean))data.tasks.push(makeTask(text,dest))
-   if(periods315.includes(dest))periods315.forEach(k=>expanded.delete(k))
+   checklistGroups.find(ids=>ids.includes(dest))?.forEach(k=>expanded.delete(k))
    expanded.add(dest)
   },task?'Salvar':'Adicionar')
  if(task)form.querySelector('[data-act=removeNote]').onclick=async()=>{
@@ -399,11 +475,11 @@ async function debtAction(act,id){
 function other304(){
  if(view==='debts')return debtsPage()
  const feed=(k,n,h)=>button('go','<b>'+E(n)+'</b><small>'+E(h)+'</small>',k,'feed304')
- if(view==='activity')return activity305()
+ if(view==='activity'||view==='pending')return activity305()
  if(view==='alerts'){
  const alerts=db.jobs.filter(late).map(o=>feed('work',num(o)+' · '+o.device,'Prazo vencido em '+fmt(o.due)))
  for(const buy of [false,true]){
-  const n=pending305(buy).length
+  const n=pending305(buy).filter(t=>buy||checklistIds.includes(t.list)).length
   if(n)alerts.push(button('jump305','<b>'+(buy?'Dia de compras':'Tarefas de hoje')+'</b><small>'+n+' pendente(s)</small>',Number(buy),'feed304'))
  }
  const ready=db.jobs.filter(o=>lane(o)===2).length
@@ -413,7 +489,7 @@ function other304(){
  return settings()
 }
 function menuPage(){
- return '<div class="dash304"><div class="head304"><img src="icon192.png" alt=""><div>TechPlace Mania'+(view==='menu'?'':'<small>'+dashTabs[view]+'</small>')+'</div></div>'+(view==='menu'?home304():other304())+'<nav class="tabs304">'+Object.entries(dashTabs).map(([k,t])=>'<button data-act="go" data-id="'+k+'" '+(k===view?'aria-current="page"':'')+'>'+glyph(k==='account'?'prefs':k)+t+'</button>').join('')+'</nav></div>'
+ return '<div class="dash304"><div class="head304"><img src="icon192.png" alt=""><div>TechPlace Mania'+(view==='menu'?'':'<small>'+(dashTabs[view]||'Notificações')+'</small>')+'</div></div>'+(view==='menu'?home304():other304())+'<nav class="tabs304">'+Object.entries(dashTabs).map(([k,t])=>'<button data-act="go" data-id="'+k+'" '+(k===view?'aria-current="page"':'')+'>'+glyph(k==='account'?'prefs':k)+t+'</button>').join('')+'</nav></div>'
 }
 const search=placeholder=>'<input id="find3" type="search" placeholder="'+placeholder+'" value="'+E(q)+'">'
 const nameOf=o=>client(o.client)?.name||'Serviço rápido'
@@ -451,7 +527,16 @@ async function saveTasks(fn){
 }
 root.addEventListener('change',e=>{
  const id=e.target.dataset.task
- if(id)saveTasks(t=>{const x=t.find(x=>x.id===id);x.done=e.target.checked;x.day=today()})
+ if(id)saveTasks(rows=>{
+  const task=rows.find(x=>x.id===id)
+  const source=task.stockSource||id
+  for(const row of rows){
+   if(row.id===source||row.stockSource===source){
+    row.done=e.target.checked
+    row.day=today()
+   }
+  }
+ })
 })
 function closePop(){
  const el=$('pop303')
@@ -461,7 +546,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.float303'))closePop
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePop()})
 function refreshDay(){
  const el=root.querySelector('.day303')
- if(el&&['work','activity'].includes(view)&&el.dataset.day!==today()){
+ if(el&&['work','activity','pending'].includes(view)&&el.dataset.day!==today()){
   expanded.clear()
   expanded.add(currentPeriod())
   paint()
@@ -805,14 +890,14 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.5 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.6 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
  const a=events302(),r=a.restore,x=a.exported
  const pending=x&&db.version>x.version?db.version-x.version:0
  const line=(t,s,h='')=>'<div class="line302"><small>'+t+'</small><b>'+E(s)+'</b><small>'+E(h)+'</small></div>'
- return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.5</strong>'+
+ return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.6</strong>'+
  line('Última exportação solicitada',dt(x?.time),pending?pending+' gravações após a exportação':x&&x.version===db.version?'Versão atual · confira o arquivo salvo':'')+
  line('Última restauração concluída',dt(r?.time),r?.source||'')+
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
@@ -825,7 +910,7 @@ function backupPanel(){
 
 function paint(){
  const active=sections.includes(view)
- const dashboard=Object.hasOwn(dashTabs,view)
+ const dashboard=Object.hasOwn(dashTabs,view)||view==='alerts'
  document.documentElement.classList.toggle('ios304',dashboard)
  document.querySelector('meta[name=theme-color]').content=db.theme==='dark'?'#000000':'#f5f6f7'
  document.documentElement.classList.toggle('portal3',active)
@@ -862,7 +947,7 @@ root.onclick=async e=>{
  if(act==='go'){if(id===view){if(view==='debts'&&person)history.back();return}
   if(sections.includes(id)){openPage(id);if(id==='stats'){period=today().slice(0,7);paint()}return}
   if(id==='sales')saleFilters.division='Todas'
-  if(id==='home')return openPage('home')
+  if(id==='home'||id==='stockGamer'||id==='stockMobile')return switchDivision(id==='stockMobile'?'Mobile':'Gamer')
   return navigate(id)
  }
  if(act.startsWith('debt'))return await debtAction(act,id)
@@ -871,7 +956,7 @@ root.onclick=async e=>{
  if(act==='read')return showJob(order(id))
  if(act==='period315'){
   const open=expanded.has(id)
-  periods315.forEach(k=>expanded.delete(k))
+  checklistGroups.find(ids=>ids.includes(id))?.forEach(k=>expanded.delete(k))
   if(!open)expanded.add(id)
   paint()
   root.querySelector('[data-act=period315][data-id="'+id+'"]')?.focus({preventScroll:true})
@@ -891,12 +976,35 @@ root.onclick=async e=>{
  if(act==='newList')return editList()
  if(act==='renameList')return editList(id)
  if(act==='upList'||act==='downList')return await moveList(id,act==='upList'?-1:1)
- if(act==='editNote')return add305(db.tasks.find(t=>t.id===id))
+ if(act==='stockPending316')return addStockPending316()
+ if(act==='createShopping316')return await createShopping316()
+ if(act==='openShopping316'||act==='backShopping316'){
+  enterPage()
+  shopping316=act==='openShopping316'
+  paint()
+  window.scrollTo(0,0)
+  rememberPage()
+  return
+ }
+ if(act==='finishShopping316'){
+  const pending=db.tasks.filter(t=>t.list==='fortaleza-shopping'&&!t.done)
+  if(!pending.length){shopping316=false;paint();return}
+  modal.innerHTML='<h2>Antes de ir embora</h2><p>Ainda falta conferir:</p><ul>'+pending.map(t=>'<li>'+E(db.tasks.find(x=>x.id===t.stockSource)?.text||t.text)+'</li>').join('')+'</ul>'+button('close','Voltar à lista','','primary')
+  modal.showModal()
+  return
+ }
+ if(act==='editNote'){
+  const task=db.tasks.find(t=>t.id===id)
+  const source=task?.stockSource?db.tasks.find(t=>t.id===task.stockSource):task
+  if(source&&stockLists.includes(source.list))return addStockPending316(source)
+  if(task)return add305(task)
+ }
  if(act==='jump305'){
   managing=false
-  const target=+id?'shopping':pending305(false)[0]?.list||currentPeriod()
+  const target=+id?'shopping':pending305(false).find(t=>checklistIds.includes(t.list))?.list||currentPeriod()
+  checklistGroups.find(ids=>ids.includes(target))?.forEach(k=>expanded.delete(k))
   expanded.add(target)
-  openPage('activity')
+  openPage(checklistIds.includes(target)?'activity':'pending')
   $('list-'+target)?.scrollIntoView({block:'center'})
   return
  }
@@ -938,6 +1046,7 @@ root.onclick=async e=>{
  }
  }catch(err){alert(err.message)}
 }
+$('notifications316').onclick=()=>{if(db&&view!=='alerts')openPage('alerts')}
 $('menu3').onclick=()=>openPage('menu')
-return {baseline,init,paint,get,openPage,restore:s=>{if(s)({tab,filter,q,person,period}=s)}}
+return {baseline,init,paint,get,openPage,restore:s=>{if(s)({tab,filter,q,person,period,shopping316=false}=s)}}
 })()
