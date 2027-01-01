@@ -233,7 +233,7 @@ function validateDebts(d){
  for(const x of d.debts){
   if(typeof x.id!=='string'||!/^[-a-f0-9]{36}$/.test(x.id)||!d.people.some(p=>p.id===x.client)||!validDay(x.date)||typeof x.memo!=='string'||!Array.isArray(x.parts)||!x.parts.length||x.parts.length>120)throw Error('Cobrança inválida.')
   for(const [i,p] of x.parts.entries()){
-   if(!positive(p.amount)||!validDay(p.due)||p.due<(x.parts[i-1]?.due||x.date)||!Array.isArray(p.paid)||p.paid.some(a=>!positive(a.amount)||!validDay(a.date)||a.date<x.date||typeof a.method!=='string')||remaining(p)<0)throw Error('Confira os valores e a ordem dos vencimentos.')
+   if(!positive(p.amount)||(p.due===null?x.parts.length!==1:(!validDay(p.due)||p.due<(x.parts[i-1]?.due||x.date)))||!Array.isArray(p.paid)||p.paid.some(a=>!positive(a.amount)||(a.date!==null&&(!validDay(a.date)||a.date<x.date))||typeof a.method!=='string')||remaining(p)<0)throw Error('Confira os valores e a ordem dos vencimentos.')
   }
  }
 }
@@ -255,11 +255,11 @@ function debtForm(old){
  field('date','Data da dívida',old?.date||today(),'date','required max="'+today()+'"')+
  field('memo','Descrição ou referência',old?.memo||'','text','maxlength="160" placeholder="Ex. PC gamer, OS 12"')+
  amount('total','Valor total',old&&sum(old.parts,p=>p.amount))+field('count','Parcelas',String(old?.parts.length||1),'number','required min="1" max="120"')+
- field('first','Primeiro vencimento',old?.parts[0].due||today(),'date','required')+
+ field('first','Primeiro vencimento',old?old.parts[0].due||'':today(),'date','')+
  '<div class="wide" id="plan312"></div>',(d,v)=>{
-  const parts=schedule(cents(v.total),Number(v.count),v.first)
+  const parts=schedule(cents(v.total),Number(v.count),v.first||v.date)
   if(!parts.length)throw Error('Informe o valor e confira as parcelas.')
-  parts.forEach((p,i)=>{p.due=v['due'+i]||v.first;p.paid=old?.parts[i]?.paid||[]})
+  parts.forEach((p,i)=>{p.due=v['due'+i]||v.first||null;p.paid=old?.parts[i]?.paid||[]})
   const row={id:old?.id||crypto.randomUUID(),client:v.existing||saveClient(d,v),memo:v.memo.trim(),date:v.date,parts}
   if(old)d.debts[d.debts.findIndex(x=>x.id===old.id)]=row
   else d.debts.push(row)
@@ -271,6 +271,7 @@ function debtForm(old){
  a.total.required=true
  if(locked)for(const k of ['total','count','date'])a[k].readOnly=true
  function preview(initial){
+  a.first.required=Number(a.count.value)>1
   const parts=schedule(cents(a.total.value),Number(a.count.value),a.first.value)
   $('plan312').innerHTML=parts.length?'<small>1ª parcela · '+cash(parts[0].amount)+'</small>'+parts.slice(1).map((p,i)=>field('due'+(i+1),(i+2)+'ª parcela · '+cash(p.amount),initial?old?.parts[i+1]?.due||p.due:p.due,'date','required')).join(''):'<small>Informe o valor para ver as parcelas.</small>'
  }
@@ -286,7 +287,7 @@ function receiptForm(d,i){
  },'Confirmar pagamento')
  f.elements.amount.required=true
 }
-const overdue=p=>remaining(p)>0&&p.due<today()
+const overdue=p=>remaining(p)>0&&!!p.due&&p.due<today()
 function debtList(){
  const groups=new Map()
  for(const d of db.debts){
@@ -297,18 +298,43 @@ function debtList(){
  }
  const age=p=>Math.max(0,(Date.parse(today())-Date.parse(p.due))/86400000)
  const entries=Array.from(groups,([p,rows])=>{
-  const parts=rows.flatMap(d=>d.parts),balance=sum(rows,debtBalance),due=parts.filter(remaining).map(x=>x.due).sort()[0]
+  const parts=rows.flatMap(d=>d.parts),balance=sum(rows,debtBalance),due=parts.filter(remaining).map(x=>x.due).filter(Boolean).sort()[0]
   return {p,rows,balance,due,late:parts.some(overdue)}
  }).filter(x=>filter===2?!x.balance:filter===1?x.late:x.balance).sort((a,b)=>(a.due||'').localeCompare(b.due||''))
- return entries.map(({p,rows,balance,due,late})=>'<details class="debt312"><summary><b>'+E(p.name)+'</b><strong>'+cash(balance)+'</strong><small class="'+(late?'late':'')+'">'+(late?age({due})+' dia(s) em atraso':due?'Vence '+fmt(due):'Quitado')+'</small></summary>'+
+ return entries.map(({p,rows,balance,due,late})=>'<details class="debt312"><summary><b>'+E(p.name)+'</b><strong>'+cash(balance)+'</strong><small class="'+(late?'late':'')+'">'+(late?age({due})+' dia(s) em atraso':due?'Vence '+fmt(due):balance?'Sem vencimento':'Quitado')+'</small></summary>'+
  E(p.phone)+rows.map(d=>'<section><b>'+E(d.memo||'Cobrança')+' · '+fmt(d.date)+'</b><small>Total '+cash(sum(d.parts,x=>x.amount))+' · Saldo '+cash(debtBalance(d))+'</small>'+d.parts.map((x,i)=>{
  const rest=remaining(x),key=d.id+':'+i
- return '<div class="part312"><b>'+(i+1)+'/'+d.parts.length+' · '+fmt(x.due)+' · '+cash(x.amount)+'</b><small class="'+(overdue(x)?'late':'')+'">'+(rest?'Falta '+cash(rest)+(overdue(x)?' · '+age(x)+' dia(s) em atraso':x.due===today()?' · Vence hoje':''):'Quitada')+'</small>'+x.paid.map((a,j)=>'<small>'+fmt(a.date)+' · '+E(a.method)+' · '+cash(a.amount)+' '+button('debtUndo','Estornar',key+':'+j)+'</small>').join('')+(rest?button('debtPay','Registrar pagamento',key,'receive312'):'')+'</div>'
+ return '<div class="part312"><b>'+(i+1)+'/'+d.parts.length+' · '+(x.due?fmt(x.due):'Sem vencimento')+' · '+cash(x.amount)+'</b><small class="'+(overdue(x)?'late':'')+'">'+(rest?'Falta '+cash(rest)+(overdue(x)?' · '+age(x)+' dia(s) em atraso':x.due===today()?' · Vence hoje':''):'Quitada')+'</small>'+x.paid.map((a,j)=>'<small>'+(a.date?fmt(a.date):'Data não informada')+' · '+E(a.method)+' · '+cash(a.amount)+' '+button('debtUndo','Estornar',key+':'+j)+'</small>').join('')+(rest?button('debtPay','Registrar pagamento',key,'receive312'):'')+'</div>'
  }).join('')+button('debtEdit','Editar',d.id)+(d.parts.some(x=>x.paid.length)?'':button('debtDelete','Excluir',d.id))+'</section>').join('')+'</details>').join('')||'<p>Nenhum cliente nesta lista.</p>'
+}
+async function importDebts313(file){
+ if(!file)return
+ try{
+  const pack=JSON.parse(await file.text())
+  if(pack.format!=='techplace-receber-1'||!Array.isArray(pack.rows)||!pack.rows.length||pack.rows.length>100)throw Error('Selecione um arquivo de cobranças TechPlace.')
+  const d=structuredClone(db),added=[]
+  for(const row of pack.rows){
+   if(d.debts.some(x=>x.id===row.id))continue
+   if(typeof row.name!=='string'||!row.name.trim()||typeof row.memo!=='string')throw Error('Cadastro inválido.')
+   const matches=d.people.filter(p=>norm(p.name)===norm(row.name))
+   if(matches.length>1)throw Error('Há mais de um cliente com o nome '+row.name+'. Confira os cadastros.')
+   let p=matches[0]
+   if(!p){p={id:crypto.randomUUID(),name:row.name,phone:'',notes:'',since:today()};d.people.push(p)}
+   else if(!confirm('Vincular a cobrança ao cliente existente '+p.name+' '+p.phone+'? Cancele para pular.'))continue
+   p.archived=false
+   const x={id:row.id,client:p.id,date:row.date,memo:row.memo,parts:row.parts}
+   d.debts.push(x);validateDebts(d)
+   added.push(p.name+' · '+cash(debtBalance(x)))
+  }
+  if(!added.length)return alert('Nenhuma cobrança nova para importar.')
+  if(!confirm('Adicionar sem substituir os dados atuais?\n\n'+added.join('\n')+'\n\nConfira se já cadastrou alguma manualmente.'))return
+  await commitLocal(d,'Importação de cobranças')
+  q='';filter=-1;openPage('debts');paint()
+ }catch(e){alert('Importação não realizada. '+e.message)}
 }
 function debtsPage(){
  const all=db.debts.flatMap(d=>d.parts)
- return '<div class="ledger312"><div class="sum312"><span>Saldo a receber<b>'+cash(sum(all,remaining))+'</b></span><span>Em atraso<b>'+cash(sum(all.filter(overdue),remaining))+'</b></span><span>Recebido<b>'+cash(sum(all,p=>p.amount-remaining(p)))+'</b></span></div>'+search('Cliente, telefone ou descrição')+'<div class="filters312">'+['Em aberto','Em atraso','Quitados'].map((s,i)=>button('debtFilter',s,i,Math.max(0,filter)===i?'selected312':'')).join('')+'</div><div id="debtResults">'+debtList()+'</div><small>Controle manual. Os pagamentos não geram novas vendas nem lançamentos no financeiro.</small><button class="plus312" aria-label="Nova cobrança" data-act="debtNew">＋</button></div>'
+ return '<div class="ledger312"><div class="sum312"><span>Saldo a receber<b>'+cash(sum(all,remaining))+'</b></span><span>Em atraso<b>'+cash(sum(all.filter(overdue),remaining))+'</b></span><span>Recebido<b>'+cash(sum(all,p=>p.amount-remaining(p)))+'</b></span></div>'+search('Cliente, telefone ou descrição')+'<label class="stockLoad">Importar cobranças<input id="import313" hidden type="file" accept=".json,application/json"></label><div class="filters312">'+['Em aberto','Em atraso','Quitados'].map((s,i)=>button('debtFilter',s,i,Math.max(0,filter)===i?'selected312':'')).join('')+'</div><div id="debtResults">'+debtList()+'</div><small>Controle manual. Os pagamentos não geram novas vendas nem lançamentos no financeiro.</small><button class="plus312" aria-label="Nova cobrança" data-act="debtNew">＋</button></div>'
 }
 async function debtAction(act,id){
  if(act==='debtNew')return debtForm()
@@ -731,7 +757,7 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.2 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.3 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
@@ -769,6 +795,7 @@ function paint(){
 }
 root.oninput=e=>{if(e.target.id==='find3'){q=e.target.value;if(view==='debts')$('debtResults').innerHTML=debtList();else results()}}
 root.onchange=e=>{
+ if(e.target.id==='import313'){const file=e.target.files[0];e.target.value='';importDebts313(file);return}
  if(e.target.id==='layoutPicker'){
   preference = e.target.value
   applyLayout()
