@@ -519,3 +519,36 @@ body > header .topline{padding-right:156px}
 .shopping316{max-width:650px;margin:auto;padding-bottom:90px}
 .shopping316 .box3{margin:14px 0}
 .shopping316 .noteRow label{min-height:48px}
+
+#portal .mosaic317,.pendingDetail317{max-width:660px;margin-inline:auto}
+#portal .mosaic317 h2{margin:6px 0 16px;font-size:clamp(27px,6vw,37px);letter-spacing:-.04em}
+#portal .techHero317{
+ position:relative;display:flex;align-items:center;width:100%;min-height:144px;
+ text-align:left;overflow:hidden;padding:20px 38% 20px 20px;border:1px solid #198a60;
+ border-radius:19px;color:white;background:radial-gradient(ellipse at 94% 100%,#127a55,#063a28 55%,#052c1e);
+}
+.techHero317 strong{font-size:clamp(23px,6vw,34px);display:block;letter-spacing:-.035em}
+#portal .techHero317 small{display:block;margin-top:5px;color:#d4eadf;font-size:14px}
+.techHero317 img{position:absolute;right:0;width:42%;height:112%;object-fit:contain;pointer-events:none}
+.pendingGrid317{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin-top:11px}
+#portal .pendingTile317,#portal .other317{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+ padding:12px;border:1px solid var(--line);border-radius:17px;background:var(--paper);font-size:16px;
+}
+#portal .pendingTile317{min-height:110px}
+.tileIcon317{font-size:29px;line-height:1.2}
+.tileCount317{
+ position:absolute;top:9px;right:9px;min-width:23px;padding:3px 5px;
+ border-radius:12px;background:var(--soft);font-size:12px;font-weight:700;
+}
+.tile-urgent .tileCount317{background:#ffc344;color:#2b2108}
+#portal .tile-learn{grid-column:1/-1;flex-direction:row;justify-content:flex-start;min-height:57px;padding-inline:16px}
+#portal .tile-learn .tileIcon317{font-size:21px}
+#portal .other317{margin-top:11px;width:100%;flex-direction:row;justify-content:space-between}
+#portal .manage317{margin-top:8px}
+.pendingDetail317 h2{margin:5px 0 12px}
+
+#osModal .returnCheck317{display:flex;flex-direction:row;align-items:center;gap:9px;min-height:44px}
+#osModal .returnCheck317 input{width:21px;height:21px;min-height:0;accent-color:#087544}
+#osModal .returnLoss317[hidden]{display:none}
+.returnTag317{color:var(--muted);font-weight:600;font-size:14px;margin:5px 0 10px}

@@ -11,7 +11,7 @@ const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim
 const phone=x=>String(x||'').replace(/\D/g,'').replace(/^55(?=\d{10,11}$)/,'')
 const sum=(a,f)=>a.reduce((v,p)=>v+f(p),0)
 const parts=o=>sum(o.used,p=>p.cost*p.qty)
-const cost=o=>o.external+o.extra+o.pieces+parts(o)+(o.labor||0)+(o.delivery||0)
+const cost=o=>o.external+o.extra+o.pieces+parts(o)+(o.labor||0)+(o.delivery||0)+(o.isReturn?o.returnLoss||0:0)
 const num=o=>'OS #'+String(o.id).padStart(4,'0')
 const client=id=>db.people.find(p=>p.id===id)
 const order=id=>db.jobs.find(o=>o.id===+id)
@@ -28,9 +28,9 @@ const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'
 const button=(a,t,id='',c='')=>'<button type="button" class="'+c+'" data-act="'+a+'" data-id="'+E(id)+'">'+t+'</button>'
 const mCards=a=>'<div class="metrics">'+a.map(([k,v])=>'<div><span>'+k+'</span><b>'+v+'</b></div>').join('')+'</div>'
 let tab=-1,filter=-1,q='',person='',period='',draft=false
-const get=()=>({tab,filter,q,person,period,shopping316})
+const get=()=>({tab,filter,q,person,period,shopping316,pendingDetail})
 function openPage(v,id=''){
- enterPage();shopping316=false;tab=filter=-1;q=period='';person=id;view=v;category=selected='';render();window.scrollTo(0,0);rememberPage()
+ enterPage();shopping316=false;pendingDetail='';managing=false;tab=filter=-1;q=period='';person=id;view=v;category=selected='';render();window.scrollTo(0,0);rememberPage()
 }
 function init(d){
  d.tasks??=[]
@@ -40,7 +40,7 @@ function init(d){
  for(let k of ['jobs','people','expenses']){d[k]??=[];if(!Array.isArray(d[k])||new Set(d[k].map(x=>x.id)).size!==d[k].length)throw Error('Registros 3.0 inválidos.')}
  const valid=x=>Number.isSafeInteger(x)&&x>=0
  for(let p of d.people)if(!/^[\w-]+$/.test(p.id)||typeof p.name!=='string'||typeof p.phone!=='string')throw Error('Cliente inválido.')
- for(let o of d.jobs)if(!valid(o.id)||!valid(o.stage)||o.stage>8||typeof o.device!=='string'||typeof o.start!=='string'||(o.stage===8&&!Number.isFinite(Date.parse(o.end)))||!Number.isFinite(Date.parse(o.start))||!Array.isArray(o.used)||o.used.some(x=>!valid(x.qty)||!valid(x.cost)||!valid(x.id))||!Array.isArray(o.photos)||o.photos.some(x=>!/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(x))||![o.price,o.paid,o.labor??0,o.delivery??0,o.external,o.extra,o.pieces,o.days].every(valid)||o.paid>o.price||o.client&&!d.people.some(p=>p.id===o.client))throw Error('Ordem de serviço inválida.')
+ for(let o of d.jobs)if(!valid(o.id)||!valid(o.stage)||o.stage>8||typeof o.device!=='string'||typeof o.start!=='string'||(o.stage===8&&!Number.isFinite(Date.parse(o.end)))||!Number.isFinite(Date.parse(o.start))||!Array.isArray(o.used)||o.used.some(x=>!valid(x.qty)||!valid(x.cost)||!valid(x.id))||!Array.isArray(o.photos)||o.photos.some(x=>!/^data:image\/(jpeg|png|webp);base64,[\w+/=]+$/.test(x))||![o.price,o.paid,o.labor??0,o.delivery??0,o.external,o.extra,o.pieces,o.days].every(valid)||(o.isReturn!=null&&typeof o.isReturn!=='boolean')||!valid(o.returnLoss??0)||o.paid>o.price||o.client&&!d.people.some(p=>p.id===o.client))throw Error('Ordem de serviço inválida.')
  for(let x of d.expenses)if(!valid(x.amount)||!Number.isFinite(Date.parse(x.date)))throw Error('Lançamento inválido.')
  return d
 }
@@ -147,6 +147,7 @@ const checklistIds = checklistGroups.flat()
 const stockLists = ['stock-gamer','stock-mobile']
 const stockBranches = ['Gamer','Mobile']
 let shopping316 = false
+let pendingDetail = ''
 
 function stockPending316(){
  const pending = stockLists.some(id=>db.tasks.some(t=>t.list===id&&!t.done))
@@ -159,7 +160,7 @@ function stockPending316(){
 function shoppingPage316(){
  const sources = new Map(db.tasks.filter(t=>stockLists.includes(t.list)).map(t=>[t.id,t]))
  const rows = db.tasks.filter(t=>t.list==='fortaleza-shopping'&&sources.has(t.stockSource))
- return '<section class="notes309 shopping316">'+button('backShopping316','‹ Pendências')+'<h2>Compras em Fortaleza</h2>'+
+ return '<section class="notes309 shopping316">'+button('backShopping316','‹ TechPlace')+'<h2>Compras em Fortaleza</h2>'+
  stockLists.map((id,i)=>{
   const items=rows.filter(t=>sources.get(t.stockSource).list===id)
   return '<div class="box3"><h3>TechPlace '+stockBranches[i]+'</h3>'+
@@ -225,11 +226,61 @@ function sky315(all,ids=periods315){
  }).join('')
  return '<div class="day315'+(city?' city316':'')+'"><div class="sky315">'+buttons+'</div>'+body+'</div>'
 }
+const pendingTiles = [
+ ['urgent','Urgentes','⚡'],
+ ['later','Para depois','◷'],
+ ['study','Estudos','📖'],
+ ['ideas','Ideias','💡'],
+ ['learn','Aprendizado técnico','🛠']
+]
+const featuredPendingLists = ['urgent','later','study','discover','ideas','learn','shop','shopping']
+
+function pendingRows(id,all){
+ return db.lists.filter(l=>l.id===id).map(list=>listSection(list,all.filter(t=>t.list===list.id))).join('')
+}
+function pendingMosaic(all){
+ const stockCount=all.filter(t=>stockLists.includes(t.list)&&!t.done).length
+ const stockLabel=stockCount===0?'Nenhum produto para repor':stockCount===1?'1 produto para repor':stockCount+' produtos para repor'
+ const tiles=pendingTiles.map(([id,label,symbol])=>{
+  const count=all.filter(t=>!t.done&&(t.list===id||(id==='study'&&t.list==='discover'))).length
+  return button('pendingDetail','<span class="tileIcon317" aria-hidden="true">'+symbol+'</span><strong>'+label+'</strong>'+
+   (count?'<span class="tileCount317" aria-label="'+count+' em aberto">'+count+'</span>':''),id,'pendingTile317 tile-'+id)
+ }).join('')
+ const hasOther=db.lists.some(l=>!featuredPendingLists.includes(l.id)&&!checklistIds.includes(l.id)&&!stockLists.includes(l.id)&&l.id!=='fortaleza-shopping')
+ return '<section class="daily305 notes309 mosaic317"><h2>Pendências</h2>'+
+  button('pendingDetail','<span><strong>TechPlace</strong><small>'+stockLabel+'</small></span><img src="parcel317.webp" alt="">','techplace','techHero317')+
+  '<div class="pendingGrid317">'+tiles+'</div>'+
+  (hasOther?button('pendingDetail','Outras listas <span aria-hidden="true">›</span>','other','other317'):'')+
+  button('manageLists','Editar listas','','manage317')+'</section>'
+}
+function pendingDetailPage(all){
+ if(pendingDetail==='techplace'){
+  return '<section class="daily305 notes309 pendingDetail317">'+button('pendingDetail','‹ Pendências')+
+   stockPending316()+(db.tasks.some(t=>t.list==='fortaleza-shopping')?button('openShopping316','Abrir compras em Fortaleza','','openShopping316'):'')+
+   pendingRows('shop',all)+pendingRows('shopping',all)+'</section>'
+ }
+ const ids=pendingDetail==='other'?db.lists.map(l=>l.id).filter(id=>!featuredPendingLists.includes(id)&&!checklistIds.includes(id)&&!stockLists.includes(id)&&id!=='fortaleza-shopping'):
+  pendingDetail==='study'?['study','discover']:[pendingDetail]
+ const label=pendingTiles.find(([id])=>id===pendingDetail)?.[1]||'Outras listas'
+ return '<section class="daily305 notes309 pendingDetail317">'+button('pendingDetail','‹ Pendências')+
+  '<h2>'+label+'</h2>'+ids.map(id=>pendingRows(id,all)).join('')+'</section>'
+}
+function selectPendingDetail(id){
+ enterPage()
+ pendingDetail=id
+ const lists=id==='study'?['study','discover']:id==='techplace'?stockLists:[id]
+ for(const list of lists)expanded.add(list)
+ paint()
+ window.scrollTo(0,0)
+ rememberPage()
+}
+
 function activity305(){
  const daily=view==='activity'
  if(!daily&&shopping316)return shoppingPage316()
  const date=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})
  const all=tasks().filter(t=>!t.done||t.day===today()||!['morning','afternoon','night','shopping'].includes(t.list))
+ if(!daily&&!managing)return pendingDetail?pendingDetailPage(all):pendingMosaic(all)
  const groups=[...new Set(db.lists.map(l=>l.group))]
  const content=groups.map(group=>{
   const lists=db.lists.filter(l=>l.group===group&&!stockLists.includes(l.id)&&l.id!=='fortaleza-shopping'&&(daily?managing&&checklistIds.includes(l.id):!checklistIds.includes(l.id)))
@@ -237,7 +288,7 @@ function activity305(){
   return '<section class="notesGroup"><h3>'+E(group)+'</h3>'+lists.map(list=>listSection(list,all.filter(t=>t.list===list.id))).join('')+'</section>'
  }).join('')
  return '<section class="daily305 notes309"><div class="noteTop"><div class="day303" data-day="'+today()+'">'+date+'</div>'+
- button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':daily?sky315(all)+'<h3 class="cityHeading316">Cidades</h3>'+sky315(all,cityLists):stockPending316())+(daily||managing?'':db.tasks.some(t=>t.list==='fortaleza-shopping')?button('openShopping316','Abrir compras em Fortaleza','','openShopping316'):'')+'<div class="notesGroups">'+content+'</div>'+
+ button('manageLists',managing?'Pronto':'Editar listas')+'</div>'+(managing?'':sky315(all)+'<h3 class="cityHeading316">Cidades</h3>'+sky315(all,cityLists))+'<div class="notesGroups">'+content+'</div>'+
  (managing?button('newList','＋ Nova categoria'):'<button class="add305" data-act="add305" aria-label="Adicionar tarefa">+</button>')+'</section>'
 }
 function makeTask(text,list){
@@ -516,10 +567,10 @@ function showJob(o){
  modal.innerHTML='<div class="row3"><h2>'+num(o)+'</h2>'+pencil(o.id)+button('close','Fechar')+'</div><div class="read303"><strong>'+E(o.device)+'</strong><p class="status3" style="--dot:'+colors[o.stage]+'">'+stages[o.stage]+'</p>'+
  o.photos.map(src=>'<img src="'+src+'" alt="Foto do equipamento">').join('')+
  section('Atendimento',[['Cliente',p?.name],['WhatsApp',p?.phone],['Entrada',fmt(o.start)+' · '+o.start.slice(11,16)],['Previsão',o.due&&fmt(o.due)],['Entrega',o.end&&fmt(o.end)],['Garantia',o.end&&o.days?'Até '+fmt(plus(o.end,o.days)):''],['Equipamento',o.kind],['Número de série',o.serial],['Acessórios e conservação',o.access]])+
- section('Serviço',[['Relato',o.issue],['Diagnóstico',o.diagnosis],['Serviço realizado',o.service],['Observações',o.notes]])+
+ section('Serviço',[['Relato',o.issue],['Diagnóstico',o.diagnosis],['Serviço realizado',o.service],['Retorno',o.isReturn?'Cliente retornou com problema':''],['Observações',o.notes]])+
  section('Peças',[['Peça necessária',o.part],['Fornecedor',o.vendor],['Chegada',o.arrival&&fmt(o.arrival)],['Rastreio',o.track],['Estoque',o.used.map(x=>x.qty+' × '+x.name).join(', ')]])+
  section('Terceirização',[['Parceiro',o.partner],['Item',o.sentItem],['Envio',o.sent&&fmt(o.sent)],['Retorno previsto',o.returnAt&&fmt(o.returnAt)],['Observações',o.thirdNote]])+
- section('Financeiro interno',[['Cobrado',cash(o.price)],['Recebido',cash(o.paid)],['Saldo',cash(o.price-o.paid)],['Peças do estoque',cash(parts(o))],['Peças externas',cash(o.pieces)],['Mão de obra',cash(o.labor||0)],['Entrega',cash(o.delivery||0)],['Terceirização',cash(o.external)],['Outros gastos',cash(o.extra)],['Lucro'+(o.stage===8?'':' estimado'),cash(o.price-cost(o))]])+'</div>'
+ section('Financeiro interno',[['Cobrado',cash(o.price)],['Recebido',cash(o.paid)],['Saldo',cash(o.price-o.paid)],['Peças do estoque',cash(parts(o))],['Peças externas',cash(o.pieces)],['Mão de obra',cash(o.labor||0)],['Entrega',cash(o.delivery||0)],['Terceirização',cash(o.external)],['Outros gastos',cash(o.extra)],['Prejuízo do retorno',o.isReturn?cash(o.returnLoss||0):''],['Lucro'+(o.stage===8?'':' estimado'),cash(o.price-cost(o))]])+'</div>'
  modal.showModal();modal.scrollTop=0
 }
 async function saveTasks(fn){
@@ -562,7 +613,7 @@ function results(){
  el.innerHTML=db.people.filter(p=>!!p.archived===(filter===10)&&find(p.name+' '+p.phone)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>button('profile',E(p.name)+'<small>'+E(p.phone||'Sem telefone')+' · '+db.jobs.filter(o=>o.client===p.id).length+' serviços</small>',p.id,'person3')).join('')||'<p>Nenhum cliente encontrado.</p>'
  return
  }
- const jobs=db.jobs.filter(o=>(tab<0?lane(o)!==3:lane(o)===tab)&&(filter<0||o.stage===filter)&&find([nameOf(o),client(o.client)?.phone,o.device,o.kind,num(o),o.issue].join(' '))).sort((a,b)=>Number(!!late(b))-Number(!!late(a))||b.id-a.id)
+ const jobs=db.jobs.filter(o=>(tab<0?lane(o)!==3:lane(o)===tab)&&(filter<0||o.stage===filter)&&find([nameOf(o),client(o.client)?.phone,o.device,o.kind,num(o),o.issue,o.isReturn?'Retorno':''].join(' '))).sort((a,b)=>Number(!!late(b))-Number(!!late(a))||b.id-a.id)
  el.innerHTML=jobs.map(card).join('')||'<p class="empty3">Nenhum serviço nesta seleção.</p>'
 }
 function wa(p,text=''){
@@ -576,6 +627,7 @@ function card(o){
  return '<div class="box3"><div class="row3"><div class="pic3">'+(o.photos[0]?button('photo','<img src="'+o.photos[0]+'" alt="Ampliar foto">',o.id):icon('device'))+'</div><div><small>'+num(o)+' · '+(o.stage===8?fmt(o.end):age?'Há '+age+' dia(s)':'Hoje')+'</small><strong>'+E([o.kind,o.device].filter(Boolean).join(' · '))+'</strong>'+E(nameOf(o))+'</div></div><p>'+E(o.issue)+'</p><b style="--dot:'+colors[o.stage]+'" class="status3">'+stages[o.stage]+'</b><small>'+E(info.filter(Boolean).join(' · '))+'</small>'+
  (o.due&&o.stage!==8?'<small class="'+(late(o)?'late':'')+'">Entrega prevista em '+fmt(o.due)+'</small>':'')+
  (o.price?'<p>'+cash(o.price)+(o.price>o.paid?' · Falta '+cash(o.price-o.paid):' · Pago')+'</p>':'')+
+ (o.isReturn?'<p class="returnTag317">Retorno · Prejuízo '+cash(o.returnLoss||0)+'</p>':'')+
  '<div class="row3">'+button('read','Visualizar',o.id)+wa(p,msg)+pencil(o.id)+'</div></div>'
 }
 function form3(title,html,save,label='Salvar'){
@@ -625,6 +677,22 @@ function editClient(p){
  form3(p?'Editar cliente':'Novo cliente',who(p)+note('clientNote','Observações privadas',p?.notes),(d,v)=>saveClient(d,v,p?.id))
 }
 const base=()=>({id:Math.max(0,...db.jobs.map(o=>o.id))+1,start:now(),stage:0,used:[],photos:[],days:0,price:0,paid:0,external:0,pieces:0,extra:0})
+function returnFields(o){
+ return '<label class="wide returnCheck317"><input type="checkbox" name="isReturn" '+(o.isReturn?'checked':'')+'> Retorno</label>'+
+  '<div class="wide returnLoss317" '+(o.isReturn?'':'hidden')+'>'+amount('returnLoss','Prejuízo do retorno',o.returnLoss)+'</div>'
+}
+function bindReturnFields(form){
+ const check=form.elements.isReturn, loss=form.elements.returnLoss
+ const toggle=()=>{
+  loss.disabled=!check.checked
+  form.querySelector('.returnLoss317').hidden=loss.disabled
+ }
+ check.addEventListener('input',toggle)
+ toggle()
+}
+function returnValues(v){
+ return {isReturn:!!v.isReturn,returnLoss:v.isReturn?cents(v.returnLoss||0):0}
+}
 const amounts=o=>amount('price','Valor cobrado',o.price)+amount('paid','Já recebido',o.paid)+button('full','Receber total')+amount('pieces','Peças compradas fora',o.pieces)+amount('labor','Custo da mão de obra',o.labor)+amount('delivery','Custo da entrega',o.delivery)+amount('extra','Outros gastos',o.extra)
 const kinds306=['Celular','Notebook','Computador','Console','Tablet','Outros']
 const type306=o=>'<label>Tipo de equipamento<select name="kind"><option value="">Não informado</option>'+kinds306.map(k=>'<option '+(o.kind===k?'selected':'')+'>'+k+'</option>').join('')+'</select></label>'
@@ -724,9 +792,11 @@ function quick(){
 }
 function edit(o=base(),finish=false,section=''){
  if(o.quick){
-  return form3(num(o),field('device','Serviço',o.device,'text',required)+amount('received','Recebido',o.paid)+amount('spent','Custo total',o.extra),(d,v)=>{
-   Object.assign(d.jobs.find(x=>x.id===o.id),{device:v.device,paid:cents(v.received),price:cents(v.received),extra:cents(v.spent)})
+  const form=form3(num(o),field('device','Serviço',o.device,'text',required)+amount('received','Recebido',o.paid)+amount('spent','Custo total',o.extra)+returnFields(o),(d,v)=>{
+   Object.assign(d.jobs.find(x=>x.id===o.id),{device:v.device,paid:cents(v.received),price:cents(v.received),extra:cents(v.spent)},returnValues(v))
   })
+  bindReturnFields(form)
+  return form
  }
  const exists=!!order(o.id),p=client(o.client)
  let selectedId=p?.id,used=structuredClone(o.used),photos=o.photos.slice()
@@ -735,7 +805,7 @@ function edit(o=base(),finish=false,section=''){
  const partner=field('partner','Técnico ou assistência',o.partner)+field('sentItem','Item encaminhado',o.sentItem)+field('sent','Data de envio',o.sent,'date')+field('returnAt','Retorno previsto',o.returnAt,'date')+amount('external','Reparo terceirizado',o.external)+note('thirdNote','Observações do envio',o.thirdNote)
  const inventory=db.items.filter(x=>!x.trashedAt&&!x.pcParts&&!x.comboId&&x.qty&&['Livre','Em mãos'].includes(x.status))
  const stock='<label class="wide">Peças avulsas disponíveis<select id="part3"><option value="">Selecionar peça do estoque</option>'+inventory.map(x=>'<option value="'+x.id+'">'+E(x.name)+' · '+x.qty+' un.</option>').join('')+'</select></label>'+button('use','＋ Usar 1 unidade')+'<div class="wide" id="used3"></div><small class="wide">A baixa ocorre ao salvar. Remover a peça devolve a unidade. Custos do estoque entram automaticamente.</small>'
- const f=form3(exists?(finish?'Entregar · ':'')+num(o):'Adicionar serviço',(exists&&o.stage!==8?'<label class="wide">Situação<select name="stage">'+stages.map((v,i)=>'<option value="'+i+'" '+(i===o.stage?'selected':'')+'>'+v+'</option>').join('')+'</select></label>':'')+who(p)+'<div id="matches3" class="wide"></div>'+type306(o)+field('device','Equipamento e modelo',o.device,'text',required)+field('issue','Defeito relatado',o.issue)+
+ const f=form3(exists?(finish?'Entregar · ':'')+num(o):'Adicionar serviço',(exists&&o.stage!==8?'<label class="wide">Situação<select name="stage">'+stages.map((v,i)=>'<option value="'+i+'" '+(i===o.stage?'selected':'')+'>'+v+'</option>').join('')+'</select></label>':'')+who(p)+'<div id="matches3" class="wide"></div>'+type306(o)+field('device','Equipamento e modelo',o.device,'text',required)+field('issue','Defeito relatado',o.issue)+returnFields(o)+
  '<label class="wide">Fotos do equipamento<input type="file" accept="image/*" multiple name="photo"></label><div class="wide row3" id="photos3"></div>'+
  fold('Mais informações',info)+fold('Diagnóstico e serviço',note('diagnosis','Diagnóstico',o.diagnosis)+note('service','Serviço realizado',o.service))+
  fold('Peças e estoque',piece+stock,o.stage===3||section==='piece')+
@@ -745,7 +815,7 @@ function edit(o=base(),finish=false,section=''){
  (exists?'<small class="wide">Entrada em '+fmt(o.start)+' às '+E(o.start.slice(11,16))+'</small>':''),
  async(d,v,f)=>{
   if(!v.device.trim())throw Error('Preencha o equipamento.')
-  const x={...o,client:saveClient(d,v,selectedId),used,photos:[...photos]}
+  const x={...o,...returnValues(v),client:saveClient(d,v,selectedId),used,photos:[...photos]}
   for(let k of ['kind','device','issue','access','serial','due','notes','diagnosis','service','part','vendor','arrival','track','partner','sentItem','sent','returnAt','thirdNote'])x[k]=v[k].trim()
   for(let k of ['price','paid','external','pieces','extra','labor','delivery'])x[k]=cents(v[k]||0)
   if(x.paid>x.price)throw Error('O recebido é maior que o valor cobrado.')
@@ -768,12 +838,13 @@ function edit(o=base(),finish=false,section=''){
   if(!exists||finish){filter=-1;q=''}
  },finish?'Confirmar entrega':exists?'Salvar alterações':'Salvar em Recebidos')
  const a=f.elements
+ bindReturnFields(f)
  if(a.stage)a.stage.onchange=()=>{const i=Number(a.stage.value);if(i===3||i===4)a[i===3?'part':'partner'].closest('details').open=true}
  function preview(){
   $('used3').innerHTML=used.map(x=>'<div>'+E(x.name)+' × '+x.qty+' · '+cash(x.cost*x.qty)+' '+button('remove','− 1',x.id)+'</div>').join('')
   $('photos3').innerHTML=photos.map((src,i)=>button('removePhoto','<img src="'+src+'" alt="Foto '+(i+1)+'"> ×',i)).join('')
   const read=k=>cents(a[k].value||0)
-  $('result3').textContent='Lucro estimado '+cash(read('price')-read('pieces')-read('external')-read('extra')-read('labor')-read('delivery')-parts({used}))+' · A receber '+cash(read('price')-read('paid'))
+  $('result3').textContent='Lucro estimado '+cash(read('price')-read('pieces')-read('external')-read('extra')-read('labor')-read('delivery')-(a.isReturn.checked?read('returnLoss'):0)-parts({used}))+' · A receber '+cash(read('price')-read('paid'))
  }
  f.oninput=e=>{
   if([a.who,a.tel].includes(e.target)){
@@ -890,14 +961,14 @@ root.addEventListener('change',event=>{
 
 function settings(){
  const row=(action,key,title,hint)=>button(action,'<span><b>'+title+'</b><small>'+hint+'</small></span><span aria-hidden="true">›</span>',key,'entry302')
- return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.6 · Dados locais</small></div>'
+ return '<div class="set302"><h3>Dados e segurança</h3>'+stockButton()+row('go','copies302','Backup e restauração','Exportar, recuperar e consultar horários')+row('proxy','kitImport','Importar movimentações','Atualizar o estoque com um arquivo do KITT')+'<h3>Aparência</h3>'+layoutPicker()+'<small>TechPlace Mania 3.1.7 · Dados locais</small></div>'
 }
 function backupPanel(){
  const dt=x=>x?new Date(x).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'Sem registro neste navegador'
  const a=events302(),r=a.restore,x=a.exported
  const pending=x&&db.version>x.version?db.version-x.version:0
  const line=(t,s,h='')=>'<div class="line302"><small>'+t+'</small><b>'+E(s)+'</b><small>'+E(h)+'</small></div>'
- return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.6</strong>'+
+ return '<div class="set302"><div class="box3"><strong>Backup completo · 3.1.7</strong>'+
  line('Última exportação solicitada',dt(x?.time),pending?pending+' gravações após a exportação':x&&x.version===db.version?'Versão atual · confira o arquivo salvo':'')+
  line('Última restauração concluída',dt(r?.time),r?.source||'')+
  (r?line('Conteúdo restaurado',r.count,'Cópia de '+dt(r.origin)):'')+
@@ -972,6 +1043,7 @@ root.onclick=async e=>{
   section.querySelector('.noteBody').hidden=!expanded.has(id)
   return
  }
+ if(act==='pendingDetail')return selectPendingDetail(id)
  if(act==='manageLists'){managing=!managing;paint();return}
  if(act==='newList')return editList()
  if(act==='renameList')return editList(id)
@@ -981,6 +1053,7 @@ root.onclick=async e=>{
  if(act==='openShopping316'||act==='backShopping316'){
   enterPage()
   shopping316=act==='openShopping316'
+  pendingDetail='techplace'
   paint()
   window.scrollTo(0,0)
   rememberPage()
@@ -1005,6 +1078,7 @@ root.onclick=async e=>{
   checklistGroups.find(ids=>ids.includes(target))?.forEach(k=>expanded.delete(k))
   expanded.add(target)
   openPage(checklistIds.includes(target)?'activity':'pending')
+  if(target==='shopping')selectPendingDetail('techplace')
   $('list-'+target)?.scrollIntoView({block:'center'})
   return
  }
@@ -1048,5 +1122,5 @@ root.onclick=async e=>{
 }
 $('notifications316').onclick=()=>{if(db&&view!=='alerts')openPage('alerts')}
 $('menu3').onclick=()=>openPage('menu')
-return {baseline,init,paint,get,openPage,restore:s=>{if(s)({tab,filter,q,person,period,shopping316=false}=s)}}
+return {baseline,init,paint,get,openPage,restore:s=>{if(s)({tab,filter,q,person,period,shopping316=false,pendingDetail=''}=s)}}
 })()
